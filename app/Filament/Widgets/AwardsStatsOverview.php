@@ -70,6 +70,7 @@ class AwardsStatsOverview extends StatsOverviewWidget
 
             return Award::query()
                 ->leftJoinSub($awardeeCounts, 'awardee_counts', 'awards.id', '=', 'awardee_counts.award_id')
+                ->whereIn('awards.id', $awardeeCounts->pluck('award_id'))
                 ->select([
                     'awards.id',
                     'awards.name',

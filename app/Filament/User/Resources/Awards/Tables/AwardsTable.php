@@ -42,6 +42,7 @@ class AwardsTable
                         : '')
                     ->color('primary')
                     ->alignCenter()
+                    ->formatStateUsing(fn (int $state) => $state > 0 ? $state : '—')
                     ->sortable()
                     ->toggleable(),
             ]);
