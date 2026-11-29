@@ -22,22 +22,21 @@ it('counts the awardees of every award and the posthumous ones among them', func
     Awardee::factory()->count(2)->for($award, 'award')->create();
     Awardee::factory()->for($award, 'award')->create(['is_posthumous' => true]);
 
-    Award::factory()->create(['name' => 'Орден Богдана Хмельницького']);
+    $awardWithoutAwardees = Award::factory()->create(['name' => 'Орден Богдана Хмельницького']);
 
     livewire(AwardsStatsOverview::class)
         ->assertOk()
         ->assertSeeInOrder(['Герой України', '3', '(1 посмертно)'])
-        ->assertSee('Орден Богдана Хмельницького');
+        ->assertDontSee($awardWithoutAwardees->name);
 });
 
-it('shows a zero awardee count for an award nobody has received', function () {
+it('does not render an award that nobody has received', function () {
     Award::factory()->create(['name' => 'Герой України']);
 
     livewire(AwardsStatsOverview::class)
         ->assertOk()
-        ->assertSeeInOrder(['Герой України', '0'])
-        ->assertSeeHtml('fi-wi-stats-overview-stat-value')
-        ->assertDontSee('посмертно');
+        ->assertDontSee('Герой України')
+        ->assertDontSeeHtml('fi-wi-stats-overview-stat-value');
 });
 
 it('renders the uploaded image for an award', function () {
@@ -48,6 +47,7 @@ it('renders the uploaded image for an award', function () {
         'name' => 'Орден За мужність',
         'image_path' => 'award-images/medal.png',
     ]);
+    Awardee::factory()->for($award, 'award')->create();
 
     $expectedUrl = Storage::disk('public')->url($award->image_path).'?v='.$award->updated_at->timestamp;
 
@@ -59,10 +59,11 @@ it('renders the uploaded image for an award', function () {
 });
 
 it('renders a fallback trophy icon when an award image is missing', function () {
-    Award::factory()->create([
+    $award = Award::factory()->create([
         'name' => 'Орден За мужність',
         'image_path' => null,
     ]);
+    Awardee::factory()->for($award, 'award')->create();
 
     livewire(AwardsStatsOverview::class)
         ->assertOk()
@@ -91,6 +92,8 @@ it('orders the awards by their sort position', function () {
     $middleAward = Award::factory()->create(['name' => 'Хрест бойових заслуг', 'sort' => 2]);
 
     Awardee::factory()->count(5)->for($lastAward, 'award')->create();
+    Awardee::factory()->for($firstAward, 'award')->create();
+    Awardee::factory()->for($middleAward, 'award')->create();
 
     livewire(AwardsStatsOverview::class)
         ->assertOk()
