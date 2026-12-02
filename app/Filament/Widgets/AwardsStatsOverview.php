@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Models\Award;
 use App\Models\Awardee;
 use Filament\Facades\Filament;
+use Filament\Resources\Resource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
@@ -12,11 +13,19 @@ use Illuminate\Support\Facades\Storage;
 
 class AwardsStatsOverview extends StatsOverviewWidget
 {
-    public const string CACHE_KEY = 'filament.awards.stats-overview.v2';
+    public const string CACHE_KEY = 'filament.awards.stats-overview.v3';
 
     protected static ?bool $isLazyLoaded = false;
 
     protected ?string $pollingInterval = null;
+
+    protected function getColumns(): array
+    {
+        return [
+            '@xl' => 3,
+            '!@lg' => 3,
+        ];
+    }
 
     /**
      * @return array<Stat>
@@ -32,7 +41,7 @@ class AwardsStatsOverview extends StatsOverviewWidget
                 ->view('filament.widgets.awards-stats-overview-stat', [
                     'awardImageUrl' => $imageUrl ? $imageUrl.'?v='.$award['updated_at'] : null,
                 ])
-                ->url($this->getAwardeesUrl((int) $award['id']));
+                ->url($this->getAwardUrl($award));
 
             if ($award['posthumous_awardees_count'] > 0) {
                 $stat->description(__('(:count posthumous)', ['count' => $award['posthumous_awardees_count']]));
@@ -58,7 +67,7 @@ class AwardsStatsOverview extends StatsOverviewWidget
     }
 
     /**
-     * @return array<int, array{id: int, name: string, image_path: string|null, awardees_count: int, posthumous_awardees_count: int, updated_at: int}>
+     * @return array<int, array{id: int, name: string, slug: string, image_path: string|null, awardees_count: int, posthumous_awardees_count: int, updated_at: int}>
      */
     protected function getAwardsWithAwardeeCounts(): array
     {
@@ -74,6 +83,7 @@ class AwardsStatsOverview extends StatsOverviewWidget
                 ->select([
                     'awards.id',
                     'awards.name',
+                    'awards.slug',
                     'awards.image_path',
                     'awards.updated_at',
                 ])
@@ -87,6 +97,31 @@ class AwardsStatsOverview extends StatsOverviewWidget
                 ->get()
                 ->toArray();
         });
+    }
+
+    /**
+     * Link the stat to the award page of the panel in use, so the widget is not tied to one panel.
+     *
+     * Panels without an award view page (the admin panel) keep linking to the awardees list
+     * filtered by the award, which is the only award-scoped page they have.
+     *
+     * @param  array{id: int, slug: string}  $award
+     */
+    protected function getAwardUrl(array $award): ?string
+    {
+        $panel = Filament::getCurrentPanel();
+
+        if ($panel === null) {
+            return null;
+        }
+
+        $awardResource = $panel->getModelResource(Award::class);
+
+        if (is_subclass_of($awardResource, Resource::class) && $awardResource::hasPage('view')) {
+            return $awardResource::getUrl('view', ['record' => $award['slug']]);
+        }
+
+        return $this->getAwardeesUrl($award['id']);
     }
 
     /**

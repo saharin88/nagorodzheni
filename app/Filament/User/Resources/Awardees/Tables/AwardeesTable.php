@@ -49,9 +49,7 @@ class AwardeesTable
                 TextColumn::make('decree.number')
                     ->label(__('Decree number'))
                     ->alignCenter()
-                    ->url(fn (?string $state, Awardee $record): string => DecreeResource::getFilteredIndexUrl(
-                        search: $state
-                    ))
+                    ->url(fn (Awardee $record): string => DecreeResource::getUrl('view', ['record' => $record->decree]))
                     ->color('primary')
                     ->toggleable(),
                 TextColumn::make('decree.date')

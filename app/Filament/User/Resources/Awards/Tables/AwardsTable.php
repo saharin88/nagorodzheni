@@ -3,6 +3,7 @@
 namespace App\Filament\User\Resources\Awards\Tables;
 
 use App\Filament\User\Resources\Awardees\AwardeeResource;
+use App\Filament\User\Resources\Awards\AwardResource;
 use App\Models\Award;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
@@ -16,6 +17,7 @@ class AwardsTable
         return $table
             ->defaultPaginationPageOption(50)
             ->defaultSort('sort')
+            ->recordUrl(fn (Award $record): string => AwardResource::getUrl('view', ['record' => $record]))
             ->columns([
                 ViewColumn::make('image_path')
                     ->label('')
@@ -28,6 +30,13 @@ class AwardsTable
                     ->label(__('Award name'))
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('established_date')
+                    ->label(__('Award established date'))
+                    ->alignCenter()
+                    ->date('d.m.Y')
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))
                     ->counts([

@@ -5,11 +5,13 @@ namespace App\Filament\User\Resources\Decrees;
 use App\Filament\Traits\HasFilterableUrls;
 use App\Filament\Traits\IsReadOnlyResource;
 use App\Filament\User\Resources\Decrees\Pages\ListDecrees;
+use App\Filament\User\Resources\Decrees\Pages\ViewDecree;
+use App\Filament\User\Resources\Decrees\RelationManagers\AwardeesRelationManager;
+use App\Filament\User\Resources\Decrees\Schemas\DecreeInfolist;
 use App\Filament\User\Resources\Decrees\Tables\DecreesTable;
 use App\Models\Decree;
-use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
+use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 
 class DecreeResource extends Resource
@@ -19,7 +21,7 @@ class DecreeResource extends Resource
 
     protected static ?string $model = Decree::class;
 
-    // protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
+    protected static ?string $recordTitleAttribute = 'number';
 
     public static function getNavigationLabel(): string
     {
@@ -41,15 +43,23 @@ class DecreeResource extends Resource
         return DecreesTable::configure($table);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return DecreeInfolist::configure($schema);
+    }
+
     public static function getRelations(): array
     {
-        return [];
+        return [
+            AwardeesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
     {
         return [
             'index' => ListDecrees::route('/'),
+            'view' => ViewDecree::route('/{record}'),
         ];
     }
 }

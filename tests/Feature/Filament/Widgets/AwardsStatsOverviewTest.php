@@ -1,6 +1,8 @@
 <?php
 
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\User\Resources\Awardees\AwardeeResource as UserAwardeeResource;
+use App\Filament\User\Resources\Awards\AwardResource as UserAwardResource;
 use App\Filament\Widgets\AwardsStatsOverview;
 use App\Models\Award;
 use App\Models\Awardee;
@@ -126,4 +128,19 @@ it('renders without links in a panel that has no awardee resource', function () 
 
 it('is registered on the dashboard of the panel', function () {
     expect(Filament::getWidgets())->toContain(AwardsStatsOverview::class);
+});
+
+it('links every award to its own page in a panel that has one', function () {
+    Filament::setCurrentPanel('user');
+
+    $award = Award::factory()->create(['name' => 'Герой України']);
+    Awardee::factory()->for($award, 'award')->create();
+
+    $awardUrl = UserAwardResource::getUrl('view', ['record' => $award]);
+    $awardeesUrl = UserAwardeeResource::getFilteredIndexUrl(['award' => [$award->getKey()]]);
+
+    livewire(AwardsStatsOverview::class)
+        ->assertOk()
+        ->assertSeeHtml('href="'.e($awardUrl).'"')
+        ->assertDontSeeHtml('href="'.e($awardeesUrl).'"');
 });

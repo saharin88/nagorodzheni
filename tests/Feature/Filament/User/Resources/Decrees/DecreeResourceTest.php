@@ -1,6 +1,11 @@
 <?php
 
+use App\Filament\User\Resources\Awards\AwardResource;
+use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Filament\User\Resources\Decrees\Pages\ListDecrees;
+use App\Filament\User\Resources\Decrees\Pages\ViewDecree;
+use App\Filament\User\Resources\Decrees\RelationManagers\AwardeesRelationManager;
+use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
 use Filament\Actions\Testing\TestAction;
@@ -44,4 +49,129 @@ it('filters the decrees that confer the Hero of Ukraine title', function () {
         ->filterTable('is_hero', false)
         ->assertCanSeeTableRecords([$awardDecree])
         ->assertCanNotSeeTableRecords([$heroDecree]);
+});
+
+it('links a decree in the table to its view page', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+
+    expect(DecreeResource::getUrl('view', ['record' => $decree]))
+        ->toEndWith('/decrees/875-2026');
+
+    livewire(ListDecrees::class)
+        ->assertSee(DecreeResource::getUrl('view', ['record' => $decree]));
+});
+
+it('opens the decree page with its details for the visitors', function () {
+    $decree = Decree::factory()->create([
+        'number' => '875/2026',
+        'date' => '2025-11-14',
+        'url' => 'https://www.president.gov.ua/documents/8752025-50123',
+    ]);
+
+    $this->get('/decrees/875-2026')
+        ->assertOk()
+        ->assertSee('875/2026')
+        ->assertSee('14.11.2025')
+        ->assertSee('https://www.president.gov.ua/documents/8752025-50123');
+});
+
+it('does not resolve a decree by its identifier', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+
+    $this->get("/decrees/{$decree->getKey()}")->assertNotFound();
+});
+
+it('shows the decree details and the awardees relation manager on the view page', function () {
+    $decree = Decree::factory()->create([
+        'number' => '875/2026',
+        'date' => '2025-11-14',
+    ]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSee('875/2026')
+        ->assertSee('14.11.2025')
+        ->assertSeeLivewire(AwardeesRelationManager::class);
+});
+
+it('lists only the awardees of the decree without mutation actions', function () {
+    $decree = Decree::factory()->create();
+    $otherDecree = Decree::factory()->create();
+
+    $awardees = Awardee::factory()->count(2)->for($decree, 'decree')->create();
+    $foreignAwardee = Awardee::factory()->for($otherDecree, 'decree')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords($awardees)
+        ->assertCanNotSeeTableRecords([$foreignAwardee])
+        ->assertActionDoesNotExist('create')
+        ->assertActionDoesNotExist(TestAction::make('edit')->table($awardees->first()))
+        ->assertActionDoesNotExist(TestAction::make('delete')->table($awardees->first()))
+        ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
+});
+
+it('filters the awardees of the decree by the award they received', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create(['name' => 'Герой України']);
+    $otherAward = Award::factory()->create(['name' => 'Орден Богдана Хмельницького']);
+
+    $awardee = Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create();
+    $otherAwardee = Awardee::factory()->for($decree, 'decree')->for($otherAward, 'award')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])
+        ->assertCanSeeTableRecords([$awardee, $otherAwardee])
+        ->filterTable('award', [$award->getKey()])
+        ->assertCanSeeTableRecords([$awardee])
+        ->assertCanNotSeeTableRecords([$otherAwardee]);
+});
+
+it('links the award of an awardee to the award page', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+    $awardee = Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])
+        ->assertOk()
+        ->assertSee(AwardResource::getUrl('view', ['record' => $award]))
+        ->assertCanSeeTableRecords([$awardee]);
+});
+
+it('returns not found for non-canonical decree url segments', function (string $segment) {
+    Decree::factory()->create(['number' => '875/2026']);
+
+    $this->get("/decrees/{$segment}")->assertNotFound();
+})->with([
+    'raw slash' => '875/2026',
+    'leading zero' => '0875-2026',
+    'two-digit year' => '875-26',
+    'non-numeric ordinal' => 'abc-2026',
+    'extra suffix' => '875-2026-extra',
+]);
+
+it('resolves decrees with single-digit and four-digit ordinal numbers', function (string $number, string $slug) {
+    Decree::factory()->create(['number' => $number]);
+
+    $this->get("/decrees/{$slug}")
+        ->assertOk()
+        ->assertSee($number);
+})->with([
+    'single-digit ordinal' => ['1/2026', '1-2026'],
+    'four-digit ordinal' => ['1000/2026', '1000-2026'],
+]);
+
+it('does not transform the value when resolving route binding by an explicit non-default field', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+
+    expect((new Decree)->resolveRouteBinding($decree->getKey(), 'id')?->is($decree))->toBeTrue()
+        ->and((new Decree)->resolveRouteBinding('875-2026', 'id'))->toBeNull();
 });

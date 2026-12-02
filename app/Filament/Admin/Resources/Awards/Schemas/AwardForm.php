@@ -2,8 +2,13 @@
 
 namespace App\Filament\Admin\Resources\Awards\Schemas;
 
+use App\Contracts\AwardSlugGenerator;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 class AwardForm
@@ -17,7 +22,29 @@ class AwardForm
                     ->label(__('Award name'))
                     ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true)
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function (Get $get, Set $set, AwardSlugGenerator $slugGenerator, ?string $state): void {
+                        if (blank($get('slug'))) {
+                            $set('slug', $slugGenerator->uniqueSlug((string) $state));
+                        }
+                    }),
+                TextInput::make('slug')
+                    ->label(__('Award slug'))
+                    ->maxLength(255)
+                    ->alphaDash()
+                    ->unique(ignoreRecord: true)
+                    ->helperText(__('The award page address. Generated from the name when left empty; change it only when the old link may be dropped.'))
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
+                Textarea::make('description')
+                    ->label(__('Award description'))
+                    ->maxLength(2000)
+                    ->rows(4),
+                DatePicker::make('established_date')
+                    ->label(__('Award established date'))
+                    ->displayFormat('d.m.Y')
+                    ->maxDate(now())
+                    ->closeOnDateSelection(),
                 FileUpload::make('image_path')
                     ->label(__('Award image'))
                     ->disk('public')
