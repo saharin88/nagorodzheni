@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\Admin\Resources\Awards\AwardResource;
 use App\Filament\Admin\Resources\Awards\Pages\ListAwards;
 use App\Models\Award;
 use App\Models\Awardee;
@@ -32,12 +33,24 @@ it('creates an award from the modal action', function () {
     livewire(ListAwards::class)
         ->mountAction('create')
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.description', 'Найвище звання України.')
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
     $this->assertDatabaseHas('awards', [
         'name' => 'Герой України',
+        'description' => 'Найвище звання України.',
     ]);
+});
+
+it('creates an award without a description', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Award::query()->where('name', 'Герой України')->sole()->description)->toBeNull();
 });
 
 it('validates the award form fields on create', function () {
@@ -47,6 +60,17 @@ it('validates the award form fields on create', function () {
         ->callMountedAction()
         ->assertHasFormErrors([
             'name' => 'required',
+        ]);
+});
+
+it('rejects a description longer than the allowed length', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.description', str_repeat('а', 2001))
+        ->callMountedAction()
+        ->assertHasFormErrors([
+            'description' => 'max',
         ]);
 });
 
@@ -72,6 +96,18 @@ it('edits an award from the modal table action', function () {
         ->assertHasNoFormErrors();
 
     expect($award->refresh()->name)->toBe('Орден Богдана Хмельницького');
+});
+
+it('edits the award description from the modal table action', function () {
+    $award = Award::factory()->create(['description' => 'Старий опис нагороди']);
+
+    livewire(ListAwards::class)
+        ->mountAction(TestAction::make('edit')->table($award))
+        ->set('mountedActions.0.data.description', 'Новий опис нагороди')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($award->refresh()->description)->toBe('Новий опис нагороди');
 });
 
 it('allows an award to keep its current name when edited', function () {
@@ -145,10 +181,8 @@ it('links the awardees count to the awardee list filtered by the award', functio
 });
 
 it('does not register separate create and edit pages', function () {
-    $award = Award::factory()->create();
-
-    $this->get('/admin/awards/create')->assertNotFound();
-    $this->get("/admin/awards/{$award->getKey()}/edit")->assertNotFound();
+    expect(AwardResource::hasPage('create'))->toBeFalse()
+        ->and(AwardResource::hasPage('edit'))->toBeFalse();
 });
 
 it('offers the award merging bulk action', function () {
@@ -219,4 +253,78 @@ it('persists the sort positions after reordering the awards', function () {
 
     livewire(ListAwards::class)
         ->assertCanSeeTableRecords([$thirdAward, $firstAward, $secondAward], inOrder: true);
+});
+
+it('creates an award with a founding date', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.established_date', '1996-08-23')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Award::query()->where('name', 'Герой України')->sole()->established_date?->toDateString())
+        ->toBe('1996-08-23');
+});
+
+it('shows the founding date of an award in the table', function () {
+    $award = Award::factory()->create(['established_date' => '1996-08-23']);
+
+    livewire(ListAwards::class)
+        ->assertTableColumnFormattedStateSet('established_date', '23.08.1996', $award);
+});
+
+it('generates a slug from the award name on create', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Award::query()->where('name', 'Герой України')->sole()->slug)->toBe('heroy-ukrayiny');
+});
+
+it('stores a slug provided in the form', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.slug', 'hero-of-ukraine')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Award::query()->where('name', 'Герой України')->sole()->slug)->toBe('hero-of-ukraine');
+});
+
+it('rejects a duplicate award slug', function () {
+    Award::factory()->create(['name' => 'Герой України']);
+
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Орден Богдана Хмельницького')
+        ->set('mountedActions.0.data.slug', 'heroy-ukrayiny')
+        ->callMountedAction()
+        ->assertHasFormErrors([
+            'slug' => 'unique',
+        ]);
+});
+
+it('prefills the slug field from the award name', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->assertSchemaStateSet([
+            'slug' => 'heroy-ukrayiny',
+        ]);
+});
+
+it('keeps the slug when the award name changes', function () {
+    $award = Award::factory()->create(['name' => 'Герой України']);
+
+    livewire(ListAwards::class)
+        ->mountAction(TestAction::make('edit')->table($award))
+        ->set('mountedActions.0.data.name', 'Орден Богдана Хмельницького')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($award->refresh()->slug)->toBe('heroy-ukrayiny');
 });

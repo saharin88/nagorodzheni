@@ -19,7 +19,7 @@ class ListAwards extends ListRecords
                 ->label(__('Add award'))
                 ->modalHeading(__('Add award'))
                 ->modalSubmitActionLabel(__('Add'))
-                ->modalWidth(Width::Medium)
+                ->modalWidth(Width::Large)
                 ->createAnother(false)
                 ->successNotification(
                     Notification::make()

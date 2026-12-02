@@ -38,6 +38,58 @@ class Decree extends Model
     }
 
     /**
+     * Decrees are addressed by their number ("1131/2026") instead of the identifier.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'number';
+    }
+
+    /**
+     * Get the route key in the form that is safe to use as a URL segment.
+     *
+     * The number contains a slash, which would split the URL segment, so the slash is
+     * replaced with a dash: "1131/2026" becomes "1131-2026".
+     */
+    public function getRouteKey(): string
+    {
+        return static::numberToSlug($this->number);
+    }
+
+    /**
+     * Resolve the URL segment ("1131-2026") back to the stored number ("1131/2026").
+     */
+    public function resolveRouteBindingQuery(mixed $query, mixed $value, mixed $field = null): mixed
+    {
+        $targetField = $field ?? $this->getRouteKeyName();
+
+        if ($targetField === $this->getRouteKeyName() && is_string($value)) {
+            $value = static::slugToNumber($value);
+        }
+
+        return parent::resolveRouteBindingQuery($query, $value, $targetField);
+    }
+
+    /**
+     * Build the URL segment for a decree number.
+     */
+    public static function numberToSlug(string $number): string
+    {
+        return str_replace('/', '-', $number);
+    }
+
+    /**
+     * Restore the decree number from its URL segment.
+     *
+     * Only the canonical "<ordinal>-<year>" shape is converted, so anything else is
+     * passed through untouched and simply does not match a record.
+     */
+    public static function slugToNumber(string $slug): string
+    {
+        return preg_replace('/^(\d+)-(\d{4})$/', '$1/$2', $slug) ?? $slug;
+    }
+
+    /**
      * Order the decrees by the year and the ordinal encoded in the number column.
      *
      * The column is a string ("997/2026"), so a plain `orderBy` sorts it lexicographically

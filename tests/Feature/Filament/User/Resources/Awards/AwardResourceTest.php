@@ -1,7 +1,10 @@
 <?php
 
 use App\Filament\User\Resources\Awardees\AwardeeResource;
+use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Awards\Pages\ListAwards;
+use App\Filament\User\Resources\Awards\Pages\ViewAward;
+use App\Filament\User\Resources\Awards\RelationManagers\AwardeesRelationManager;
 use App\Models\Award;
 use App\Models\Awardee;
 use Filament\Actions\Testing\TestAction;
@@ -57,4 +60,64 @@ it('does not let the visitors reorder the awards', function () {
 
     expect($firstAward->refresh()->sort)->toBe(1)
         ->and($secondAward->refresh()->sort)->toBe(2);
+});
+
+it('shows the founding date of an award in the table', function () {
+    $award = Award::factory()->create(['established_date' => '1996-08-23']);
+
+    livewire(ListAwards::class)
+        ->assertTableColumnFormattedStateSet('established_date', '23.08.1996', $award);
+});
+
+it('opens the award page for the visitors', function () {
+    $award = Award::factory()->create([
+        'name' => 'Герой України',
+        'description' => 'Найвище звання України.',
+        'established_date' => '1996-08-23',
+    ]);
+
+    expect($award->getRouteKey())->toBe('heroy-ukrayiny');
+
+    $this->get('/awards/heroy-ukrayiny')
+        ->assertOk()
+        ->assertSee('Герой України')
+        ->assertSee('Дата заснування')
+        ->assertSee('23 серпня 1996 року')
+        ->assertSee('Найвище звання України.');
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSeeLivewire(AwardeesRelationManager::class);
+});
+
+it('does not resolve an award by its identifier', function () {
+    $award = Award::factory()->create(['name' => 'Герой України']);
+
+    $this->get("/awards/{$award->getKey()}")->assertNotFound();
+});
+
+it('links an award in the table to its slug page', function () {
+    $award = Award::factory()->create(['name' => 'Герой України']);
+
+    livewire(ListAwards::class)
+        ->assertSee(AwardResource::getUrl('view', ['record' => $award]));
+});
+
+it('lists the awardees of the award without mutation actions', function () {
+    $award = Award::factory()->create();
+    $otherAward = Award::factory()->create();
+
+    $awardees = Awardee::factory()->count(2)->for($award, 'award')->create();
+    $foreignAwardee = Awardee::factory()->for($otherAward, 'award')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $award,
+        'pageClass' => ViewAward::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords($awardees)
+        ->assertCanNotSeeTableRecords([$foreignAwardee])
+        ->assertActionDoesNotExist('create')
+        ->assertActionDoesNotExist(TestAction::make('edit')->table($awardees->first()))
+        ->assertActionDoesNotExist(TestAction::make('delete')->table($awardees->first()));
 });

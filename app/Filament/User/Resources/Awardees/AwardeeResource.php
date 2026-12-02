@@ -7,11 +7,10 @@ use App\Filament\Traits\IsReadOnlyResource;
 use App\Filament\User\Resources\Awardees\Pages\ListAwardees;
 use App\Filament\User\Resources\Awardees\Tables\AwardeesTable;
 use App\Models\Awardee;
-use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class AwardeeResource extends Resource
 {
@@ -20,7 +19,7 @@ class AwardeeResource extends Resource
 
     protected static ?string $model = Awardee::class;
 
-    // protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
+    protected static ?string $recordTitleAttribute = 'full_name';
 
     public static function getNavigationLabel(): string
     {
@@ -58,5 +57,58 @@ class AwardeeResource extends Resource
         return [
             'index' => ListAwardees::route('/'),
         ];
+    }
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return [
+            'full_name',
+            'full_name_nominative',
+        ];
+    }
+
+    /**
+     * @param  Awardee  $record
+     */
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        return $record->full_name_nominative ?? $record->full_name;
+    }
+
+    /**
+     * @param  Awardee  $record
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        // Filament renders a non-associative (list) details array as values only — the
+        // global-search view checks Arr::isAssoc() before printing the label. The vendor
+        // docblock is narrower than that runtime behaviour, hence the local suppression.
+        // @phpstan-ignore return.type (list shape is intentional: only the award name is shown)
+        return [
+            $record->award->name,
+        ];
+    }
+
+    /**
+     * @param  Awardee  $record
+     */
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return static::getUrl('index', [
+            'search' => $record->full_name_nominative ?? $record->full_name,
+            'filters' => [
+                'award' => [
+                    'values' => [$record->award_id],
+                ],
+                'decree' => [
+                    'values' => [$record->decree_id],
+                ],
+            ],
+        ]);
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with(['award']);
     }
 }

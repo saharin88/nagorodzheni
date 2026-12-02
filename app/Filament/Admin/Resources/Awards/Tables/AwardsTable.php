@@ -40,6 +40,13 @@ class AwardsTable
                     ->label(__('Award name'))
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('established_date')
+                    ->label(__('Award established date'))
+                    ->date('d.m.Y')
+                    ->alignCenter()
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))
                     ->counts([
@@ -69,7 +76,7 @@ class AwardsTable
             ])
             ->recordActions([
                 EditAction::make()
-                    ->modalWidth(Width::Medium),
+                    ->modalWidth(Width::Large),
                 DeleteAction::make(),
             ])
             ->toolbarActions([

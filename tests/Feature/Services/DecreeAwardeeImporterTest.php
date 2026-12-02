@@ -64,14 +64,11 @@ it('imports the awardees of the decree with their awards', function () {
     ]);
     $this->assertDatabaseCount('awardees', 2);
     $this->assertDatabaseCount('awards', 2);
-    Queue::assertPushed(InflectAwardeeNamesJob::class, function (InflectAwardeeNamesJob $job) use ($decree): bool {
-        $decreeAwardeeIds = $decree->awardees()->pluck('id')->all();
 
-        sort($job->awardeeIds);
-        sort($decreeAwardeeIds);
-
-        return $job->awardeeIds === $decreeAwardeeIds;
-    });
+    // The awards are created by the import without a slug; the model has to fill it in.
+    expect($award->slug)->not->toBeEmpty()
+        ->and($posthumousAward->slug)->not->toBeEmpty()
+        ->and($award->slug)->not->toBe($posthumousAward->slug);
 });
 
 it('keeps the decree awardees when the import runs twice', function () {

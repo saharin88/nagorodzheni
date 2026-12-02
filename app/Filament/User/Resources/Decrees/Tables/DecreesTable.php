@@ -3,6 +3,7 @@
 namespace App\Filament\User\Resources\Decrees\Tables;
 
 use App\Filament\User\Resources\Awardees\AwardeeResource;
+use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Decree;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Icons\Heroicon;
@@ -20,6 +21,7 @@ class DecreesTable
         return $table
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
+            ->recordUrl(fn (Decree $record): string => DecreeResource::getUrl('view', ['record' => $record]))
             ->columns([
                 TextColumn::make('number')
                     ->label(__('Decree number'))
