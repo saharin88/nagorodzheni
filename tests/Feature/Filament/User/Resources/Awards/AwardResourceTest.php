@@ -121,3 +121,23 @@ it('lists the awardees of the award without mutation actions', function () {
         ->assertActionDoesNotExist(TestAction::make('edit')->table($awardees->first()))
         ->assertActionDoesNotExist(TestAction::make('delete')->table($awardees->first()));
 });
+
+it('names the award page after what was done with the award', function (string $name, string $title) {
+    $award = Award::factory()->create(['name' => $name]);
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSee($title);
+})->with([
+    'state prize' => [Award::STATE_PRIZE_NAME, 'Присуджена Державна премія України'],
+    'honorary title' => [Award::HONORARY_TITLE_NAME, 'Присвоєно почесне звання України'],
+    'order' => ['орденом «За мужність» ІІІ ступеня', 'Нагороджені орденом «За мужність» ІІІ ступеня'],
+    'medal' => ['медаллю «За врятоване життя»', 'Нагороджені медаллю «За врятоване життя»'],
+]);
+it('recognises the awards the registry generalizes by their name', function () {
+    expect(Award::factory()->make(['name' => Award::STATE_PRIZE_NAME])->isStatePrize())->toBeTrue()
+        ->and(Award::factory()->make(['name' => Award::STATE_PRIZE_NAME])->isHonoraryTitle())->toBeFalse()
+        ->and(Award::factory()->make(['name' => Award::HONORARY_TITLE_NAME])->isHonoraryTitle())->toBeTrue()
+        ->and(Award::factory()->make(['name' => Award::HONORARY_TITLE_NAME])->isStatePrize())->toBeFalse()
+        ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isStatePrize())->toBeFalse()
+        ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isHonoraryTitle())->toBeFalse();
+});

@@ -543,7 +543,7 @@ it('does not read the honorary title of a decree as an awardee', function () {
 
     expect($awardees)->toHaveCount(175)
         ->and($awardees->pluck('award')->unique())
-        ->toContain('почесне звання')
+        ->toContain('почесне звання України')
         ->not->toContain('почесне звання «');
 });
 
@@ -570,13 +570,13 @@ it('parses the decree that confers honorary titles', function () {
         ->and($awardees[0])->toBe([
             'full_name' => 'Лунченку Євгену Миколайовичу',
             'rank' => 'акторові',
-            'award' => 'почесне звання',
+            'award' => 'почесне звання України',
             'is_posthumous' => false,
         ])
         ->and($awardees[15])->toBe([
             'full_name' => 'Ратушному Олександру Васильовичу',
             'rank' => 'художникові-бутафору, начальникові відділу',
-            'award' => 'почесне звання',
+            'award' => 'почесне звання України',
             'is_posthumous' => false,
         ]);
 });
@@ -587,7 +587,7 @@ it('records every honorary title of the decree under the single honorary title a
     fakeDecreeHtml(decreeFixture('1074_2026.html'));
 
     expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->pluck('award')->unique()->values()->all())
-        ->toBe(['почесне звання']);
+        ->toBe(['почесне звання України']);
 });
 
 it('names the honorary title award the same way when the group heading is singular', function () {
@@ -600,7 +600,7 @@ it('names the honorary title award the same way when the group heading is singul
     ));
 
     expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->pluck('award')->unique()->first())
-        ->toBe('почесне звання');
+        ->toBe('почесне звання України');
 });
 
 it('names the honorary title award of a state awards decree written in typographic quotes', function () {
@@ -621,7 +621,7 @@ it('names the honorary title award of a state awards decree written in typograph
         ->and($awardees[174])->toBe([
             'full_name' => 'Гайну Олександру Петровичу',
             'rank' => 'полковнику',
-            'award' => 'почесне звання',
+            'award' => 'почесне звання України',
             'is_posthumous' => false,
         ]);
 });
@@ -705,4 +705,295 @@ it('does not read a decree that amends an awarding decree as an awarding decree'
 
     expect(fn () => app(DecreeMetaParser::class)->getDecreeNumber($url))
         ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
+});
+
+it('parses the meta of the decree that approves a state prize', function () {
+    $url = decreeUrl('11382026-62541');
+
+    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+
+    $parser = app(DecreeMetaParser::class);
+
+    expect($parser->getDecreeNumber($url))->toBe('1138/2026')
+        ->and($parser->getDecreeDate($url)->toDateString())->toBe('2026-11-23')
+        ->and($parser->isHeroDecree($url))->toBeFalse();
+});
+
+it('parses the decree that approves the prizes of the President for young scientists', function () {
+    $url = decreeUrl('11382026-62541');
+
+    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(96)
+        ->and($awardees[0])->toBe([
+            'full_name' => 'Плакош Андріяні Іванівні',
+            'rank' => 'кандидатові фізико-математичних наук, старшому науковому співробітнику Інституту математики Національної академії наук України',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ])
+        ->and($awardees[1])->toBe([
+            'full_name' => 'Сатур Оксані Романівні',
+            'rank' => 'докторові філософії, науковому співробітнику Інституту математики Національної академії наук України',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ])
+        ->and(collect($awardees)->pluck('rank')->filter(fn (string $rank): bool => $rank === ''))->toBeEmpty();
+});
+
+it('does not read the works the prizes were awarded for as awardees', function () {
+    $url = decreeUrl('11382026-62541');
+
+    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+
+    $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
+
+    expect($awardees->filter(fn (array $awardee): bool => str_contains($awardee['rank'], 'за роботу')))->toBeEmpty()
+        ->and($awardees->filter(fn (array $awardee): bool => str_starts_with($awardee['full_name'], 'За ')))->toBeEmpty();
+});
+
+it('keeps the words the page splits with a line break apart', function () {
+    $url = decreeUrl('11382026-62541');
+
+    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+
+    expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->firstWhere('full_name', 'Неманежину Євгену Олександровичу'))->toBe([
+        'full_name' => 'Неманежину Євгену Олександровичу',
+        'rank' => 'докторові філософії, провідному науковому співробітнику Акціонерного товариства "Запорізьке машинобудівне конструкторське бюро "Прогрес" імені академіка О.Г.Івченка',
+        'award' => 'Державна премія України',
+        'is_posthumous' => false,
+    ]);
+});
+
+it('parses the prize decree whose body the page writes as plain blocks', function () {
+    $url = decreeUrl('8632025-57213');
+
+    fakeDecreeHtml(decreeFixture('863_2025.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(50)
+        ->and($awardees[0])->toBe([
+            'full_name' => 'Журавлю Денису Віталійовичу',
+            'rank' => 'докторові філософії, молодшому науковому співробітникові Інституту теоретичної фізики ім. М.М.Боголюбова Національної академії наук України',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ]);
+});
+
+it('parses the decree that approves a prize for a collective', function () {
+    $url = decreeUrl('9352026-61677');
+
+    fakeDecreeHtml(decreeFixture('935_2026.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(5)
+        ->and($awardees[0])->toBe([
+            'full_name' => 'Журбі Ользі Миколаївні',
+            'rank' => 'режисерці',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ])
+        ->and($awardees[4])->toBe([
+            'full_name' => 'Татарченку Ярославу Володимировичу',
+            'rank' => 'композитору',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ]);
+});
+
+it('parses the decree that writes the rank of its laureates after their names', function () {
+    $url = decreeUrl('2202026-58769');
+
+    fakeDecreeHtml(decreeFixture('220_2026.html'));
+
+    $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
+
+    expect($awardees)->toHaveCount(17)
+        ->and($awardees->first())->toBe([
+            'full_name' => 'Авраменко Олесі Олександрівні',
+            'rank' => 'мистецтвознавиці',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ]);
+});
+
+it('gives the rank written after several names to every one of them', function () {
+    $url = decreeUrl('2202026-58769');
+
+    fakeDecreeHtml(decreeFixture('220_2026.html'));
+
+    $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
+
+    expect($awardees->firstWhere('full_name', 'Лісовій Катерині Олександрівні')['rank'])->toBe('кураторам виставки')
+        ->and($awardees->firstWhere('full_name', 'Подольцевій Дар’ї Олександрівні')['rank'])->toBe('дизайнерці виставки')
+        ->and($awardees->firstWhere('full_name', 'Острікову Павлу Владиславовичу')['rank'])->toBe('режисерові, автору сценарію');
+});
+
+it('marks the laureate of a state prize posthumously', function () {
+    $url = decreeUrl('11362026-62537');
+
+    fakeDecreeHtml(decreeFixture('1136_2026.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(61)
+        ->and(collect($awardees)->firstWhere('full_name', 'Бабенко Лідії Павлівні'))->toBe([
+            'full_name' => 'Бабенко Лідії Павлівні',
+            'rank' => 'кандидатові біологічних наук',
+            'award' => 'Державна премія України',
+            'is_posthumous' => true,
+        ]);
+});
+
+it('parses the prize decree that glues the title to the year and the dash to the word', function () {
+    $url = decreeUrl('6042024-52105');
+
+    fakeDecreeHtml(decreeFixture('604_2024.html'));
+
+    expect(app(DecreeAwardeeParser::class)->getAwardees($url))->toBe([
+        [
+            'full_name' => 'Балаяну Роману Гургеновичу',
+            'rank' => 'кінорежисеру та сценаристу',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ],
+    ]);
+});
+
+it('records every state prize of the decree under the single state prize award', function () {
+    $fixtures = [
+        decreeUrl('11382026-62541') => '1138_2026.html',
+        decreeUrl('11362026-62537') => '1136_2026.html',
+        decreeUrl('9352026-61677') => '935_2026.html',
+        decreeUrl('2202026-58769') => '220_2026.html',
+        decreeUrl('8632025-57213') => '863_2025.html',
+        decreeUrl('6042024-52105') => '604_2024.html',
+    ];
+
+    foreach ($fixtures as $url => $fileName) {
+        fakeDecreeHtml(decreeFixture($fileName));
+
+        expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->pluck('award')->unique()->values()->all())
+            ->toBe(['Державна премія України']);
+    }
+});
+
+it('does not read the decree that confers a scholarship as a prize decree', function () {
+    $url = decreeUrl('11382026-62541');
+
+    fakeDecreeHtml(str_replace(
+        'Про присудження премій Президента України для молодих вчених 2026 року',
+        'Про присудження довічної стипендії видатним діячам науки',
+        decreeFixture('1138_2026.html'),
+    ));
+
+    expect(fn () => app(DecreeMetaParser::class)->getDecreeNumber($url))
+        ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
+});
+
+it('does not read a decree that amends a prize decree as a prize decree', function () {
+    $url = decreeUrl('11382026-62541');
+
+    fakeDecreeHtml(str_replace(
+        'Про присудження премій Президента України для молодих вчених 2026 року',
+        'Про внесення змін до Указу Президента України про присудження премій для молодих вчених',
+        decreeFixture('1138_2026.html'),
+    ));
+
+    expect(fn () => app(DecreeMetaParser::class)->getDecreeNumber($url))
+        ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
+});
+
+it('reads the rank the decree separates with a plain hyphen', function () {
+    $url = decreeUrl('5952020-35405');
+
+    fakeDecreeHtml(decreeFixture('595_2020.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(86)
+        ->and($awardees[0])->toBe([
+            'full_name' => 'Кухару Івану Степановичу',
+            'rank' => 'кандидатові технічних наук, молодшому науковому співробітникові Фізико-механічного інституту імені Г.В.Карпенка НАН України',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ])
+        ->and($awardees[2])->toBe([
+            'full_name' => 'Лаврисю Сергію Мирославовичу',
+            'rank' => 'молодшому науковому співробітникові Фізико-механічного інституту імені Г.В.Карпенка НАН України',
+            'award' => 'Державна премія України',
+            'is_posthumous' => false,
+        ]);
+});
+
+it('keeps the dash out of the rank whatever character the decree typed it with', function () {
+    $url = decreeUrl('5952020-35405');
+
+    $dashes = [
+        "\u{002D}", "\u{2010}", "\u{2011}", "\u{2012}",
+        "\u{2013}", "\u{2014}", "\u{2015}", "\u{2212}",
+    ];
+
+    $ranks = [];
+
+    foreach ($dashes as $dash) {
+        fakeDecreeHtml(str_replace(
+            'КУХАРУ Івану Степановичу - ',
+            'КУХАРУ Івану Степановичу '.$dash.' ',
+            decreeFixture('595_2020.html'),
+        ));
+
+        $ranks[] = app(DecreeAwardeeParser::class)->getAwardees($url)[0]['rank'];
+    }
+
+    expect(array_unique($ranks))->toBe([
+        'кандидатові технічних наук, молодшому науковому співробітникові Фізико-механічного інституту імені Г.В.Карпенка НАН України',
+    ]);
+});
+
+it('does not read the abbreviated academy of the rank as a laureate', function () {
+    $url = decreeUrl('5952020-35405');
+
+    fakeDecreeHtml(decreeFixture('595_2020.html'));
+
+    $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
+
+    expect($awardees->where('rank', ''))->toBeEmpty()
+        ->and($awardees->filter(fn (array $awardee): bool => str_starts_with($awardee['full_name'], 'Нан')))->toBeEmpty()
+        ->and($awardees->every(fn (array $awardee): bool => $awardee['rank'] !== ''))->toBeTrue();
+});
+
+it('keeps a hyphenated given name whole', function () {
+    $url = decreeUrl('11382026-62541');
+
+    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+
+    $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
+
+    expect($awardees->firstWhere('full_name', 'Даниляк Марії-Олені Михайлівні'))->toBe([
+        'full_name' => 'Даниляк Марії-Олені Михайлівні',
+        'rank' => 'кандидатові хімічних наук, старшому науковому співробітнику Фізико-механічного інституту ім. Г.В.Карпенка Національної академії наук України',
+        'award' => 'Державна премія України',
+        'is_posthumous' => false,
+    ]);
+});
+
+it('reads the rank of an awardee behind a typographic hyphen as well', function () {
+    $url = decreeUrl('8752026-61465');
+
+    fakeDecreeHtml(decreeFixtureWithout(
+        '875_2026.html',
+        '/ВОВЧЕНКА Олександра Євгеновича\s*[—–]\s*/u',
+        "ВОВЧЕНКА Олександра Євгеновича\u{2010}",
+    ));
+
+    expect(app(DecreeAwardeeParser::class)->getAwardees($url)[0])->toBe([
+        'full_name' => 'Вовченка Олександра Євгеновича',
+        'rank' => 'молодшого лейтенанта',
+        'award' => 'відзнакою Президента України «Хрест бойових заслуг»',
+        'is_posthumous' => false,
+    ]);
 });

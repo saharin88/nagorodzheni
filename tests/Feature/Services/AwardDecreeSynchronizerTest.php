@@ -22,7 +22,7 @@ it('stores the new decrees of the list together with their awardees', function (
 
     $this->mock(AwardDecreeListParser::class)
         ->shouldReceive('getDecrees')
-        ->times(5)
+        ->times(6)
         ->with(Mockery::on(function (string $url) use (&$requestedSearches): bool {
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
@@ -48,6 +48,7 @@ it('stores the new decrees of the list together with their awardees', function (
         __('the search text of the decree list about the Hero of Ukraine title', locale: 'uk'),
         __('the search text of the decree list about honorary titles', locale: 'uk'),
         __('the search text of the decree list about an honorary title', locale: 'uk'),
+        __('the search text of the decree list about awarding a prize', locale: 'uk'),
     ]);
 
     $decree = Decree::query()->sole();
@@ -82,7 +83,7 @@ it('stores the decrees of every search', function () {
 
     $this->mock(AwardDecreeListParser::class)
         ->shouldReceive('getDecrees')
-        ->times(5)
+        ->times(6)
         ->andReturnUsing(function (string $url): array {
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
@@ -111,7 +112,7 @@ it('stores the decree that names the award it confers', function () {
 
     $this->mock(AwardDecreeListParser::class)
         ->shouldReceive('getDecrees')
-        ->times(5)
+        ->times(6)
         ->andReturn([
             [
                 'number' => '1079/2026',
@@ -144,7 +145,7 @@ it('stores nothing when every decree of the list is stored already', function ()
 
     $this->mock(AwardDecreeListParser::class)
         ->shouldReceive('getDecrees')
-        ->times(5)
+        ->times(6)
         ->andReturn([
             [
                 'number' => '875/2026',
@@ -186,7 +187,7 @@ it('keeps importing the remaining decrees when one of them cannot be parsed', fu
 
     $this->mock(AwardDecreeListParser::class)
         ->shouldReceive('getDecrees')
-        ->times(5)
+        ->times(6)
         ->andReturn([
             [
                 'number' => '897/2026',
@@ -214,7 +215,7 @@ it('removes the decree it has just stored when its awardees cannot be imported',
 
     $this->mock(AwardDecreeListParser::class)
         ->shouldReceive('getDecrees')
-        ->times(5)
+        ->times(6)
         ->andReturn([
             [
                 'number' => '875/2026',

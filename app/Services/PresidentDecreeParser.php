@@ -6,7 +6,9 @@ use App\Contracts\DecreeAwardeeParser;
 use App\Contracts\DecreeHtmlFetcher;
 use App\Contracts\DecreeMetaParser;
 use App\Exceptions\DecreeParseException;
+use App\Models\Award;
 use Carbon\CarbonImmutable;
+use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Str;
 
@@ -21,8 +23,36 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     /**
      * Every awarding paragraph opens with the verb, whether it holds the award alone
      * or carries the single awardee of the decree in the same sentence.
+     *
+     * A paragraph may be numbered, as in "1. Присудити Національну премію України
+     * імені Бориса Патона 2026 року:", because the decrees that award prizes number
+     * the clauses that follow the preamble.
      */
-    private const string AWARD_PARAGRAPH_PATTERN = '/^(?:Нагородити|Присвоїти)\s+(?<award>.+)$/u';
+    private const string AWARD_PARAGRAPH_PATTERN = '/^(?:\d+\.\s*)?(?<verb>Нагородити|Присвоїти|Присудити)\s+(?<award>.+)$/u';
+
+    /**
+     * The awarding verb that opens the paragraph, however the paragraph is numbered.
+    /**
+     * The characters a decree writes the dash that separates the awardee name from the
+     * rank with, split by whether the character may also stand inside a word.
+     *
+     * The decrees are typed by hand on the site of the President, so the dash is any of
+     * several: the plain hyphen, the typographic hyphens, the figure, en and em dashes,
+     * the horizontal bar and the minus sign.
+     *
+     * A hyphen stands inside a surname and a given name as well, as in
+     * "КОСТЕНКО-СИДОРЕНКА" and "Магіра-огли", while a dash never does. Splitting a name
+     * on a hyphen would cut the surname and hand its tail to the rank, so the hyphens are
+     * tried after the dashes and only where no capital letter follows them.
+     */
+    private const string PHRASE_DASH_CLASS = '\x{2012}-\x{2015}\x{2212}';
+
+    private const string HYPHEN_CLASS = '\-\x{2010}\x{2011}';
+
+    /** Every character a decree may write the dash of the rank with. */
+    private const string DASH_CLASS = self::HYPHEN_CLASS.self::PHRASE_DASH_CLASS;
+
+    private const string AWARD_VERB_PATTERN = '/^(?:\d+\.\s*)?(?:Нагородити|Присвоїти|Присудити)\s+/u';
 
     /**
      * An awarding paragraph that carries its awardee too is split on the awardee name,
@@ -42,23 +72,27 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
      * a Roman numeral, as in "орденом княгині Ольги ІІІ ступеня", which would
      * otherwise pass for such a name.
      */
-    private const string INLINE_GIVEN_NAME_FIRST_PATTERN = '/^(?<award>.+?)\s+(?<awardee>[А-ЯІЇЄҐ][\p{L}’\'ʼ`´-]*(?:\s+[а-яіїєґ’\'ʼ`´-]+)*\s+[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`´-]+(?:\s*\(посмертно\))?\s*[—–-]\s*.+)$/u';
+    private const string INLINE_GIVEN_NAME_FIRST_PATTERN = '/^(?<award>.+?)\s+(?<awardee>[А-ЯІЇЄҐ][\p{L}’\'ʼ`´-]*(?:\s+[а-яіїєґ’\'ʼ`´-]+)*\s+[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`´-]+(?:\s*\(посмертно\))?\s*['.self::DASH_CLASS.']\s*.+)$/u';
 
     /**
-     * The dash of a decree separates the awardee name from the rank, and every decree
-     * writes it as an en or an em dash. It is tried first, because a hyphen appears
-     * inside surnames and given names as well, as in "КОСТЕНКО-СИДОРЕНКА" and
-     * "Магіра-огли".
+     * The dash separates the awardee name from the rank, and the decrees type it in any of
+     * its forms, so every dash that never stands inside a word is accepted here.
+     *
+     * This pattern is tried first, because it cannot cut a name: a surname keeps its
+     * hyphen, as in "КОСТЕНКО-СИДОРЕНКА" and "Магіра-огли".
      */
-    private const string AWARDEE_DASH_PATTERN = '/^(?<full_name>.+?)(?:\s*\((?<is_posthumous>посмертно)\))?\s*[—–]\s*(?<rank>.+)$/u';
+    private const string AWARDEE_DASH_PATTERN = '/^(?<full_name>.+?)(?:\\s*\\((?<is_posthumous>посмертно)\\))?\\s*['.self::PHRASE_DASH_CLASS.']\\s*(?<rank>.+)$/u';
 
     /**
-     * The decrees that typed their dash as a hyphen separate the name from the rank
-     * with it, however it is spaced: "Юрійовичу- лейтенанту", "Сергійовича -молодшого"
-     * and "Андрійовичу-молодшому сержанту". A hyphen that an uppercase letter follows
-     * belongs to the name, as in "КОСТЕНКО-СИДОРЕНКА".
+     * The decrees that typed their dash as a hyphen separate the name from the rank with
+     * it, however it is spaced: "Юрійовичу- лейтенанту", "Сергійовича -молодшого" and
+     * "Андрійовичу-молодшому сержанту". The typographic hyphens behave the same way.
+     *
+     * Such a hyphen stands inside a name too, so it splits only where no capital letter
+     * follows it: a hyphen that an uppercase letter follows belongs to the name, as in
+     * "КОСТЕНКО-СИДОРЕНКА", and the one that any other letter follows separates the rank.
      */
-    private const string AWARDEE_HYPHEN_PATTERN = '/^(?<full_name>.+?)(?:\s*\((?<is_posthumous>посмертно)\))?\s*-(?![А-ЯІЇЄҐ])\s*(?<rank>.+)$/u';
+    private const string AWARDEE_HYPHEN_PATTERN = '/^(?<full_name>.+?)(?:\\s*\\((?<is_posthumous>посмертно)\\))?\\s*['.self::HYPHEN_CLASS.'](?![А-ЯІЇЄҐ])\\s*(?<rank>.+)$/u';
 
     /**
      * The decrees about the Hero of Ukraine title write the marker after the rank,
@@ -157,7 +191,87 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     private const string HONORARY_TITLE_HEADING_PATTERN = '/^[«“„"”‟][^«»“”„‟"]+[»“”„"‟]\s*[:.]?$/u';
 
     /** The single award every honorary title is recorded under. */
-    private const string HONORARY_TITLE_AWARD = 'почесне звання';
+    private const string HONORARY_TITLE_AWARD = Award::HONORARY_TITLE_NAME;
+
+    /**
+     * The verb a decree that approves a state prize opens its award paragraph with,
+     * as in "Присудити премії Президента України для молодих вчених 2026 року:".
+     */
+    private const string PRIZE_AWARD_VERB = 'Присудити';
+
+    /** The single award every state prize is recorded under. */
+    private const string PRIZE_AWARD = Award::STATE_PRIZE_NAME;
+
+    /**
+     * The description of a decree that approves a state prize names the prize, as in
+     * "Про присудження Національної премії України імені Тараса Шевченка".
+     *
+     * The marker has to open the description, the same way it opens it in the awarding
+     * decrees: the decrees that amend a prize decree name it further down ("Про
+     * внесення змін до Указу ... про присудження премії ...") and award nobody. The
+     * leading non-letter run keeps a zero-width space or a byte order mark from hiding
+     * the marker.
+     */
+    private const string PRIZE_DESCRIPTION_PATTERN = '/^[^\p{L}]*ПРО ПРИСУДЖ/u';
+
+    /**
+     * The award word of the description tells a prize from a scholarship or a grant,
+     * which are conferred with the same verb.
+     */
+    private const string PRIZE_DESCRIPTION_AWARD_STEM = 'ПРЕМІ';
+
+    /**
+     * The work the prize was awarded for closes the entry of its laureates behind a
+     * dash, as in "… – за створення повнометражного документального фільму".
+     *
+     * A decree that lists several laureates in one entry separates them with commas,
+     * so only a dash followed by the word "за" marks the closing phrase. The decrees
+     * type the dash apart from the word sometimes, as in "БАЛАЯНУ Роману
+     * Гургеновичу— за видатний внесок".
+     */
+    private const string PRIZE_WORK_PATTERN = '/['.self::DASH_CLASS.']\\s*за(?!\\p{L}).*$/u';
+
+    /**
+     * The entry that names the work rather than a laureate, as in
+     * `– за роботу "Прогнозування властивостей елементів конструкцій …":`.
+     */
+    private const string PRIZE_WORK_HEADING_PATTERN = '/^['.self::DASH_CLASS.']\\s*за(?!\\p{L})/u';
+
+    /**
+     * The punctuation a decree puts around the rank of a laureate rather than into it:
+     * the end of the clause and the dash the rank is separated with.
+     *
+     * The quotes are left out on purpose: a rank ends with the name of an institution in
+     * quotes, as in the name of a polytechnic, and trimming it would leave them unbalanced.
+     */
+    private const string PRIZE_RANK_TRIM = " \t\n\r\0\x0B.,;:…".self::DASH_CLASS;
+
+    /**
+     * How many words the label of a rank may take when it stands before the name of its
+     * laureate, as in "режисерці ЖУРБІ Ользі Миколаївні".
+     *
+     * A name that follows a whole description closes that description rather than naming
+     * a laureate, as in "… Інституту металофізики імені Г.В.Курдюмова НАН України", where
+     * the capitals are the abbreviation of the academy.
+     *
+     * The decrees write a rank before a name as a short label of at most four words
+     * ("кінорежисеру та сценаристу"), while a description that runs into capitals takes
+     * eight and more, so the cap keeps the two apart with room to spare.
+     */
+    private const int PRIZE_LABEL_WORDS = 5;
+
+    /**
+     * The name of a prize laureate: the surname in capitals, followed by the given name
+     * and the patronymic, as in "ПЛАКОШ Андріяні Іванівні".
+     *
+     * The given name and the patronymic keep the usual capitalization, which is what tells
+     * a laureate from the words of the prize title and of the work.
+     *
+     * A name of the East keeps a particle of its own behind the patronymic, as in "АЛІЄВУ
+     * Ельчину Бахтияру огли", and the particle joins the name only where the dash of the
+     * rank follows it, so that a lowercase word of a rank is never read as a patronymic.
+     */
+    private const string PRIZE_NAME_PATTERN = '/[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`]*(?:['.self::HYPHEN_CLASS.'][А-ЯІЇЄҐ’\'ʼ`]+)*(?:\s+[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`]*(?:['.self::HYPHEN_CLASS.'][А-ЯІЇЄҐ]?[а-яіїєґ’\'ʼ`]+)*){1,2}(?:\s+[а-яіїєґ’\'ʼ`]+(?=\s*['.self::DASH_CLASS.']\s))?/u';
 
     /** @var array<string, array{number: string, date: string}> */
     private array $runtimeCache = [];
@@ -242,11 +356,27 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
             && ! str_contains($haystack, self::HERO_OF_UKRAINE_DESCRIPTION_MARKER)
             && preg_match(self::HONORARY_TITLE_DESCRIPTION_PATTERN, $haystack) !== 1
             && preg_match(self::AWARDING_DESCRIPTION_PATTERN, $haystack) !== 1
+            && ! $this->isPrizeDescription($haystack)
         ) {
             throw new DecreeParseException(
                 __('Decree is not about state awards [:url].', ['url' => $decreeUrl])
             );
         }
+    }
+
+    /**
+     * Tell whether the description of the decree names a state prize.
+     *
+     * The site searches its documents by the exact phrase, so the prize decrees are
+     * listed by the searches that name a prize, and the description of such a decree
+     * carries both the word the prize is conferred with and the word of the award
+     * itself. Requiring both keeps a decree about a scholarship, a grant or a life-time
+     * payment, which are conferred with the same verb, out of the prize award.
+     */
+    private function isPrizeDescription(string $haystack): bool
+    {
+        return preg_match(self::PRIZE_DESCRIPTION_PATTERN, $haystack) === 1
+            && str_contains($haystack, self::PRIZE_DESCRIPTION_AWARD_STEM);
     }
 
     private function buildDescriptionHaystack(HTMLDocument $document): string
@@ -333,24 +463,16 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
             throw new DecreeParseException(__('Unable to parse decree awardees [:url].', ['url' => $decreeUrl]));
         }
 
-        $paragraphs = [];
-
-        foreach ($articleBody->querySelectorAll('p') as $paragraph) {
-            $text = Str::squish($paragraph->textContent);
-
-            if ($text !== '') {
-                $paragraphs[] = $text;
-            }
-        }
+        $blocks = $this->readBlocks($articleBody);
 
         $awardees = [];
         $award = '';
         $hasAwardStarted = false;
         $isHonoraryTitleSection = false;
-        $paragraphCount = count($paragraphs);
+        $blockCount = count($blocks);
 
-        for ($index = 0; $index < $paragraphCount; $index++) {
-            $text = $paragraphs[$index];
+        for ($index = 0; $index < $blockCount; $index++) {
+            $text = $blocks[$index];
 
             if ($isHonoraryTitleSection && $this->isHonoraryTitleHeading($text)) {
                 continue;
@@ -369,8 +491,8 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
                 $awardeeText = $awardParagraph['awardee'] ?? '';
                 $award = $awardParagraph['award'];
 
-                if ($awardeeText === '') {
-                    [$award, $index] = $this->joinAwardContinuation($award, $paragraphs, $index);
+                if ($awardeeText === '' && $award !== self::PRIZE_AWARD) {
+                    [$award, $index] = $this->joinAwardContinuation($award, $blocks, $index);
                 }
 
                 $isHonoraryTitleSection = $award === self::HONORARY_TITLE_AWARD;
@@ -378,6 +500,21 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
                 if ($awardeeText === '') {
                     continue;
                 }
+            }
+
+            // Every state prize is recorded under the single award the paragraph names,
+            // and its laureates follow the prize rules instead of the award ones.
+            if ($award === self::PRIZE_AWARD) {
+                foreach ($this->parsePrizeEntry($awardeeText) as $prizeAwardee) {
+                    $awardees[] = [
+                        'full_name' => $prizeAwardee['full_name'],
+                        'rank' => $prizeAwardee['rank'],
+                        'award' => $award,
+                        'is_posthumous' => $prizeAwardee['is_posthumous'],
+                    ];
+                }
+
+                continue;
             }
 
             $awardee = $this->parseAwardee($awardeeText, $award);
@@ -388,6 +525,59 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
         }
 
         return $awardees;
+    }
+
+    /**
+     * Read the text blocks of the decree in the order the page writes them.
+     *
+     * The page wraps the body in the "document_full" containers, and a decree writes its
+     * blocks either as paragraphs or, as the decree about the prizes for the young
+     * scientists of 2025 does, as plain blocks among the paragraphs, so every child of
+     * the container is read instead of the paragraphs alone.
+     *
+     * @return list<string>
+     */
+    private function readBlocks(Element $articleBody): array
+    {
+        $blocks = [];
+
+        foreach ($articleBody->querySelectorAll('.document_full') as $container) {
+            foreach ($container->children as $block) {
+                $this->appendBlockText($blocks, $block);
+            }
+        }
+
+        if ($blocks !== []) {
+            return $blocks;
+        }
+
+        foreach ($articleBody->querySelectorAll('p') as $paragraph) {
+            $this->appendBlockText($blocks, $paragraph);
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * Append the text of the block, keeping a line break from gluing its words together.
+     *
+     * A decree breaks a long awardee line in the middle, as in "… старшому науковому
+     * співробітнику Інституту металофізики<br />ім. Г.В.Курдюмова", and the break
+     * carries no text of its own, so it is replaced with the space it stands for.
+     *
+     * @param  list<string>  $blocks
+     */
+    private function appendBlockText(array &$blocks, Element $block): void
+    {
+        foreach ($block->querySelectorAll('br') as $lineBreak) {
+            $lineBreak->replaceWith(' ');
+        }
+
+        $text = Str::squish($block->textContent);
+
+        if ($text !== '') {
+            $blocks[] = $text;
+        }
     }
 
     /**
@@ -403,6 +593,16 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     {
         if (preg_match(self::AWARD_PARAGRAPH_PATTERN, $text, $matches) !== 1) {
             return null;
+        }
+
+        // A state prize is conferred with its own verb, and the paragraph that confers it
+        // may open the list of its laureates itself, so the title of the prize is cut off
+        // the text the laureates are read from.
+        if ($matches['verb'] === self::PRIZE_AWARD_VERB) {
+            return [
+                'award' => self::PRIZE_AWARD,
+                'awardee' => $this->stripPrizeDesignation($text),
+            ];
         }
 
         $inline = $this->splitInlineAwardee($matches['award']);
@@ -432,20 +632,20 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
      * title in quotes on a line of its own, and the system records all of them
      * under the single award.
      *
-     * @param  list<string>  $paragraphs
-     * @return array{0: string, 1: int} the award name and the index of its last paragraph
+     * @param  list<string>  $blocks
+     * @return array{0: string, 1: int} the award name and the index of its last block
      */
-    private function joinAwardContinuation(string $award, array $paragraphs, int $index): array
+    private function joinAwardContinuation(string $award, array $blocks, int $index): array
     {
         if ($award === self::HONORARY_TITLE_AWARD || preg_match(self::AWARD_QUOTE_PATTERN, $award) === 1) {
             return [$award, $index];
         }
 
         while (
-            isset($paragraphs[$index + 1])
-            && preg_match(self::AWARD_CONTINUATION_PATTERN, $paragraphs[$index + 1]) === 1
+            isset($blocks[$index + 1])
+            && preg_match(self::AWARD_CONTINUATION_PATTERN, $blocks[$index + 1]) === 1
         ) {
-            $award .= ' '.$paragraphs[++$index];
+            $award .= ' '.$blocks[++$index];
         }
 
         return [$this->normalizeAwardName($award), $index];
@@ -454,8 +654,8 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     /**
      * Tell whether the paragraph names one of the honorary titles of the decree.
      *
-     * The system records every honorary title under the single "почесне звання"
-     * award, so the title line only has to be kept from passing for an awardee.
+     * The system records every honorary title under the single honorary title award,
+     * so the title line only has to be kept from passing for an awardee.
      */
     private function isHonoraryTitleHeading(string $text): bool
     {
@@ -552,9 +752,345 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
         return null;
     }
 
+    /**
+     * Read the laureates one block of a prize decree names.
+     *
+     * The decree follows its laureates with the size of the prize and with the signature
+     * of the President, and writes the works the prizes were awarded for as blocks of
+     * their own, so only a block that carries a name of a laureate yields anything.
+     *
+     * @return list<array{full_name: string, rank: string, is_posthumous: bool}>
+     */
+    private function parsePrizeEntry(string $text): array
+    {
+        if (preg_match(self::PRIZE_WORK_HEADING_PATTERN, $text) === 1) {
+            return [];
+        }
+
+        $text = Str::squish((string) preg_replace(self::PRIZE_WORK_PATTERN, '', $text));
+
+        [$text, $isPosthumous] = $this->stripPosthumousMarker($text);
+
+        $text = trim($text, self::PRIZE_RANK_TRIM);
+
+        $names = $this->matchPrizeNames($text);
+
+        if ($names === []) {
+            return [];
+        }
+
+        // The entry that opens with the name of its laureate keeps the rank behind the dash
+        // with all of its commas, as in "ТОКОВОМУ Юрію Владиславовичу – докторові
+        // фізико-математичних наук, директору Інституту прикладних проблем механіки і
+        // математики ім. Я.С.Підстригача". The rank may name an institution in capitals,
+        // so it is read whole instead of being searched for the names again.
+        if ($names[0]['offset'] === 0) {
+            $rank = $this->splitPrizeRank(substr($text, strlen($names[0]['full_name'])));
+
+            if ($rank !== null) {
+                return [$this->makePrizeAwardee($names[0]['full_name'], $rank, $isPosthumous)];
+            }
+        }
+
+        return $this->parsePrizeNameList($text, $isPosthumous);
+    }
+
+    /**
+     * Cut the title of the prize off the paragraph that confers it.
+     *
+     * The decree writes its laureates under the title of the prize, and a decree that
+     * approves one prize for a whole collective names them in the paragraph that confers
+     * the prize itself, as in `Присудити Державну премію України імені Олександра
+     * Довженка 2026 року творчому колективу – режисерці ЖУРБІ Ользі Миколаївні, …`.
+     *
+     * The title ends with the year of the prize, and the collective wording that follows
+     * the title ends with the dash of its rank, so the text is cut at the farthest of
+     * those boundaries that stands before the first laureate.
+     */
+    private function stripPrizeDesignation(string $text): string
+    {
+        $names = $this->matchPrizeNames($text);
+
+        if ($names === []) {
+            return '';
+        }
+
+        $prefix = substr($text, 0, $names[0]['offset']);
+
+        if (preg_match('/премі/iu', $prefix) !== 1) {
+            return $text;
+        }
+
+        $cut = 0;
+
+        foreach (['/року(?!\p{L})/u', '/['.self::PHRASE_DASH_CLASS.']/u', '/,/u'] as $pattern) {
+            if (preg_match_all($pattern, $prefix, $matches, PREG_OFFSET_CAPTURE) === 0) {
+                continue;
+            }
+
+            foreach ($matches[0] as $match) {
+                $cut = max($cut, $match[1] + strlen($match[0]));
+            }
+        }
+
+        return trim(substr($text, $cut), self::PRIZE_RANK_TRIM);
+    }
+
+    /**
+     * Read the laureates of a block that lists several of them.
+     *
+     * A decree writes a whole collective in one block and names the rank of its laureates
+     * either after their names, as in `ГАУК Тетяні Андріївні, ГРОЗОВСЬКІЙ Олені
+     * Олегівні, кураторам виставки`, or before them, as in `режисерці ЖУРБІ Ользі
+     * Миколаївні, оператору ЛЮБАРСЬКОМУ Михайлу Костянтиновичу`. A rank written after
+     * several names belongs to all of them, so the names are kept until their rank is
+     * read.
+     *
+     * @return list<array{full_name: string, rank: string, is_posthumous: bool}>
+     */
+    private function parsePrizeNameList(string $text, bool $isPosthumous): array
+    {
+        $awardees = [];
+        $pendingNames = [];
+        $pendingRank = '';
+
+        foreach (explode(',', $text) as $segment) {
+            [$segment, $isSegmentPosthumous] = $this->stripPosthumousMarker($segment);
+
+            if ($segment === '') {
+                continue;
+            }
+
+            $names = $this->filterPrizeNames($segment);
+
+            if ($names === []) {
+                $rank = $this->normalizePrizeRank($segment);
+
+                // A segment that opens with a capital letter names no rank either: it is
+                // the tail of a description the names were looked for in.
+                if ($rank === '' || preg_match('/^\p{Lu}/u', $rank) === 1) {
+                    continue;
+                }
+
+                if ($pendingNames !== []) {
+                    foreach ($pendingNames as $pendingName) {
+                        $awardees[] = $this->makePrizeAwardee($pendingName, $rank, $isPosthumous || $isSegmentPosthumous);
+                    }
+
+                    $pendingNames = [];
+
+                    continue;
+                }
+
+                // A rank that follows the rank of the previous laureate belongs to that
+                // laureate as well, as in "ОСТРІКОВУ Павлу Владиславовичу, режисерові,
+                // автору сценарію".
+                if ($awardees !== []) {
+                    $lastKey = array_key_last($awardees);
+                    $awardees[$lastKey]['rank'] = $this->joinRanks($awardees[$lastKey]['rank'], $rank);
+
+                    continue;
+                }
+
+                $pendingRank = $this->joinRanks($pendingRank, $rank);
+
+                continue;
+            }
+
+            $rankBeforeName = $this->normalizePrizeRank(substr($segment, 0, $names[0]['offset']));
+
+            foreach ($names as $position => $name) {
+                $nameEnd = $name['offset'] + strlen($name['full_name']);
+                $nextOffset = $names[$position + 1]['offset'] ?? strlen($segment);
+                $rankAfterName = $this->cleanPrizeRank(substr($segment, $nameEnd, $nextOffset - $nameEnd));
+
+                $rank = $this->joinRanks($position === 0 ? $rankBeforeName : '', $rankAfterName);
+
+                // A name without a rank of its own waits for the rank the decree writes
+                // after it, which belongs to every name of the run.
+                if ($rank === '') {
+                    $pendingNames[] = $name['full_name'];
+
+                    continue;
+                }
+
+                foreach ($pendingNames as $pendingName) {
+                    $awardees[] = $this->makePrizeAwardee($pendingName, $pendingRank, $isPosthumous);
+                }
+
+                $pendingNames = [];
+                $pendingRank = '';
+
+                $awardees[] = $this->makePrizeAwardee($name['full_name'], $rank, $isPosthumous || $isSegmentPosthumous);
+            }
+        }
+
+        foreach ($pendingNames as $pendingName) {
+            $awardees[] = $this->makePrizeAwardee($pendingName, $pendingRank, $isPosthumous);
+        }
+
+        return $awardees;
+    }
+
+    /**
+     * Strip the marker of a posthumous award off the end of the text.
+     *
+     * The decrees that award prizes write the marker after the rank, as in "– кандидатові
+     * біологічних наук (посмертно);", and the clause it closes ends with a semicolon
+     * rather than with a period, so the punctuation is dropped before the marker is read.
+     *
+     * @return array{0: string, 1: bool} the text without the marker and whether it was there
+     */
+    private function stripPosthumousMarker(string $text): array
+    {
+        $text = trim(Str::squish($text), ' .;:');
+        $withoutMarker = (string) preg_replace(self::TRAILING_POSTHUMOUS_PATTERN, '', $text);
+
+        return [$withoutMarker, $withoutMarker !== $text];
+    }
+
+    /**
+     * Read the rank that follows the name of the laureate behind a dash.
+     *
+     * The dash is whatever the person who typed the decree used, so the rank is read
+     * behind any of its forms, however it is spaced.
+     */
+    private function splitPrizeRank(string $text): ?string
+    {
+        if (preg_match('/^\s*['.self::DASH_CLASS.']\s*(?<rank>.+)$/u', $text, $matches) !== 1) {
+            return null;
+        }
+
+        $rank = $this->cleanPrizeRank($matches['rank']);
+
+        return $rank === '' ? null : $rank;
+    }
+
+    /**
+     * Strip the layout punctuation off the rank of a prize laureate.
+     *
+     * The dash is typed in several ways, so a decree leaves another form of it behind
+     * sometimes, as in "- – полковнику", and every dash the rank opens with belongs to
+     * the layout rather than to the rank.
+     *
+     * The hyphens are cleaned with the dashes: a rank never opens with one, because a
+     * hyphen inside a word is preceded by that word.
+     */
+    private function cleanPrizeRank(string $text): string
+    {
+        $text = (string) preg_replace('/^['.self::DASH_CLASS.'\s]+/u', '', Str::squish($text));
+
+        // The decree joins the laureates of one rank with a conjunction, as in "ІСАЄНКУ
+        // Андрію Миколайовичу та ХОДОС Валерії Ігорівні, акторам".
+        $text = (string) preg_replace('/^(?:та|і)(?:\s+|$)/u', '', $text);
+
+        return trim($text, self::PRIZE_RANK_TRIM);
+    }
+
+    /**
+     * Clean the text that names the rank rather than reads it out of the line.
+     *
+     * The decree names the collective before the rank of its laureates, as in "творчому
+     * колективу – режисерці", so everything that stands before that dash belongs to the
+     * collective rather than to the rank.
+     *
+     * Only a dash cuts the collective off: a hyphen stands inside the rank itself, as in
+     * "кандидатові фізико-математичних наук", and has to survive.
+     */
+    private function normalizePrizeRank(string $text): string
+    {
+        $text = (string) preg_replace('/^.*['.self::PHRASE_DASH_CLASS.']\s*/u', '', Str::squish($text));
+
+        return $this->cleanPrizeRank($text);
+    }
+
+    /**
+     * Join the parts of the rank a decree splits with a comma.
+     */
+    private function joinRanks(string $left, string $right): string
+    {
+        return trim($left === '' ? $right : $left.', '.$right, ' ,');
+    }
+
+    /**
+     * @return array{full_name: string, rank: string, is_posthumous: bool}
+     */
+    private function makePrizeAwardee(string $fullName, string $rank, bool $isPosthumous): array
+    {
+        // A decree names the pen name of a laureate behind the name, as in
+        // "ДЖАМАЛАДІНОВІЙ Сусані Алімівні (Джамалі), артистці", and the pen name is not
+        // a rank, so it is dropped along with the comma that follows it.
+        $rank = (string) preg_replace('/^\([^)]*\),?\s*/u', '', trim($rank, self::PRIZE_RANK_TRIM));
+
+        return [
+            'full_name' => Str::convertCase(Str::squish($fullName), MB_CASE_TITLE),
+            'rank' => trim($rank, self::PRIZE_RANK_TRIM),
+            'is_posthumous' => $isPosthumous,
+        ];
+    }
+
+    /**
+     * Find the names that stand where a laureate name may stand.
+     *
+     * A decree writes a name either at the start of its entry, as in "ВАКАРЧУКА
+     * Святослава Івановича – співака", or behind the label of its rank, as in "режисерці
+     * ЖУРБІ Ользі Миколаївні". A name that follows a whole description closes that
+     * description rather than naming a laureate, as in "… Інституту металофізики імені
+     * Г.В.Курдюмова НАН України", where the capitals are the abbreviation of the academy
+     * and not a surname.
+     *
+     * @return list<array{full_name: string, offset: int}>
+     */
+    private function filterPrizeNames(string $segment): array
+    {
+        return array_values(array_filter(
+            $this->matchPrizeNames($segment),
+            fn (array $name): bool => $this->isPrizeNamePosition($segment, $name),
+        ));
+    }
+
+    /**
+     * Tell whether the name stands at the start of the segment or right behind the label
+     * of the rank.
+     *
+     * @param  array{full_name: string, offset: int}  $name
+     */
+    private function isPrizeNamePosition(string $segment, array $name): bool
+    {
+        $label = $this->normalizePrizeRank(substr($segment, 0, $name['offset']));
+
+        if ($label === '') {
+            return true;
+        }
+
+        $words = preg_split('/\s+/u', $label, -1, PREG_SPLIT_NO_EMPTY);
+
+        return count($words === false ? [] : $words) <= self::PRIZE_LABEL_WORDS;
+    }
+
+    /**
+     * Find the names of the prize laureates the text mentions.
+     *
+     * @return list<array{full_name: string, offset: int}> the names with the byte offset each stands at
+     */
+    private function matchPrizeNames(string $text): array
+    {
+        if (preg_match_all(self::PRIZE_NAME_PATTERN, $text, $matches, PREG_OFFSET_CAPTURE) === 0) {
+            return [];
+        }
+
+        $names = [];
+
+        foreach ($matches[0] as $match) {
+            $names[] = ['full_name' => $match[0], 'offset' => $match[1]];
+        }
+
+        return $names;
+    }
+
     private function normalizeAwardName(string $awardText): string
     {
-        $awardName = Str::squish((string) preg_replace('/^(Нагородити|Присвоїти)\s+/u', '', $awardText));
+        $awardName = Str::squish((string) preg_replace(self::AWARD_VERB_PATTERN, '', $awardText));
 
         $awardName = rtrim($awardName, ': ');
 

@@ -132,7 +132,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
                 's-num' => '',
                 'contain-rule' => 'contains',
                 's-text' => $searchText,
-                'date-from' => '24-02-2022',
+                'date-from' => '20-05-2019',
                 'date-to' => date('d-m-Y'),
                 'order=desc' => 'desc',
                 // 'page' => '4',
@@ -154,6 +154,14 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
      * An honorary title is a state award too, and the decrees about it name the
      * titles either in the plural or in the singular, so both forms are searched.
      *
+     * A state prize is conferred with a verb of its own, as in "Про присудження премій
+     * Президента України для молодих вчених", and the site searches its documents by
+     * the exact phrase, so the titles of the prizes cannot be searched: a single word
+     * lists every one of them, while "присудження премій" misses the decrees that word
+     * the title differently ("присудження Державних премій України в галузі науки і
+     * техніки"). The word describes the prizes alone, so it lists no other decrees;
+     * the parser tells the prize decrees from the rest by the description anyway.
+     *
      * The site searches its Ukrainian documents, so the phrases are always resolved
      * in Ukrainian, whatever locale the application runs in.
      *
@@ -167,6 +175,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
             __('the search text of the decree list about the Hero of Ukraine title', locale: 'uk'),
             __('the search text of the decree list about honorary titles', locale: 'uk'),
             __('the search text of the decree list about an honorary title', locale: 'uk'),
+            __('the search text of the decree list about awarding a prize', locale: 'uk'),
         ];
     }
 }

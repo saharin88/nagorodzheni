@@ -33,6 +33,25 @@ class Award extends Model
     use FlushesAwardsCache,  HasFactory;
 
     /**
+     * The single award every honorary title of the registry is recorded under.
+     *
+     * A decree confers the titles themselves — "Заслужений лікар України", "Народний
+     * артист України" and so on — and the registry keeps every one of them under this
+     * award, so that no title ever becomes an award of its own.
+     */
+    public const string HONORARY_TITLE_NAME = 'почесне звання України';
+
+    /**
+     * The single award every state prize of the registry is recorded under.
+     *
+     * The law lists several state prizes — the national prizes, the prizes of the
+     * President, the state prizes in science, education and so on — and the registry
+     * keeps every one of them under this award, the way it keeps every honorary title
+     * under the honorary title award.
+     */
+    public const string STATE_PRIZE_NAME = 'Державна премія України';
+
+    /**
      * Awards are addressed by their slug instead of the identifier.
      */
     public function getRouteKeyName(): string
@@ -56,5 +75,21 @@ class Award extends Model
     public function awardees(): HasMany
     {
         return $this->hasMany(Awardee::class);
+    }
+
+    /**
+     * Tell whether the award is the one every honorary title is recorded under.
+     */
+    public function isHonoraryTitle(): bool
+    {
+        return $this->name === self::HONORARY_TITLE_NAME;
+    }
+
+    /**
+     * Tell whether the award is the one every state prize is recorded under.
+     */
+    public function isStatePrize(): bool
+    {
+        return $this->name === self::STATE_PRIZE_NAME;
     }
 }
