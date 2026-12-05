@@ -75,6 +75,7 @@ it('opens the award page for the visitors', function () {
         'description' => 'Найвище звання України.',
         'established_date' => '1996-08-23',
     ]);
+    Awardee::factory()->for($award, 'award')->create();
 
     expect($award->getRouteKey())->toBe('heroy-ukrayiny');
 
@@ -88,6 +89,14 @@ it('opens the award page for the visitors', function () {
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
         ->assertSeeLivewire(AwardeesRelationManager::class);
+});
+
+it('hides the awardee list when nobody has been awarded yet', function () {
+    $award = Award::factory()->create();
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertDontSeeLivewire(AwardeesRelationManager::class);
 });
 
 it('does not resolve an award by its identifier', function () {
@@ -130,6 +139,7 @@ it('names the award page after what was done with the award', function (string $
 })->with([
     'state prize' => [Award::STATE_PRIZE_NAME, 'Присуджена Державна премія України'],
     'honorary title' => [Award::HONORARY_TITLE_NAME, 'Присвоєно почесне звання України'],
+    'hero of Ukraine' => [Award::HERO_OF_UKRAINE_NAME, 'Звання Герой України'],
     'order' => ['орденом «За мужність» ІІІ ступеня', 'Нагороджені орденом «За мужність» ІІІ ступеня'],
     'medal' => ['медаллю «За врятоване життя»', 'Нагороджені медаллю «За врятоване життя»'],
 ]);
@@ -138,8 +148,19 @@ it('recognises the awards the registry generalizes by their name', function () {
         ->and(Award::factory()->make(['name' => Award::STATE_PRIZE_NAME])->isHonoraryTitle())->toBeFalse()
         ->and(Award::factory()->make(['name' => Award::HONORARY_TITLE_NAME])->isHonoraryTitle())->toBeTrue()
         ->and(Award::factory()->make(['name' => Award::HONORARY_TITLE_NAME])->isStatePrize())->toBeFalse()
+        ->and(Award::factory()->make(['name' => Award::HERO_OF_UKRAINE_NAME])->isHeroOfUkraine())->toBeTrue()
+        ->and(Award::factory()->make(['name' => Award::HERO_OF_UKRAINE_NAME])->isStatePrize())->toBeFalse()
+        ->and(Award::factory()->make(['name' => Award::HERO_OF_UKRAINE_NAME])->isHonoraryTitle())->toBeFalse()
         ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isStatePrize())->toBeFalse()
         ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isHonoraryTitle())->toBeFalse();
+});
+
+it('names the Hero of Ukraine page after the title alone', function () {
+    $award = Award::factory()->create(['name' => Award::HERO_OF_UKRAINE_NAME]);
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Звання Герой України')
+        ->assertDontSee('Нагороджені звання Герой України');
 });
 
 it('shows the legislation section with the official link only', function () {
@@ -149,7 +170,7 @@ it('shows the legislation section with the official link only', function () {
 
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
-        ->assertSee('Нормативно-правова база')
+        ->assertSee('Нормативно-правовий акт')
         ->assertSee('Текст документу на сайті Верховної Ради')
         ->assertSee('https://zakon.rada.gov.ua/laws/show/1155-96', false)
         ->assertDontSee('<iframe', false);
@@ -160,7 +181,7 @@ it('embeds the legislation document with a fallback link', function () {
 
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
-        ->assertSee('Нормативно-правова база')
+        ->assertSee('Нормативно-правовий акт')
         ->assertSee('Відкрити PDF у новій вкладці або завантажити')
         ->assertSee('awards/legislation/statute.pdf')
         ->assertSee('<iframe', false)
@@ -188,7 +209,7 @@ it('hides the legislation section when the award has no documents', function () 
 
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
-        ->assertDontSee('Нормативно-правова база')
+        ->assertDontSee('Нормативно-правовий акт')
         ->assertDontSee('<iframe', false);
 });
 
@@ -199,6 +220,6 @@ it('collapses the legislation section on the award page', function () {
 
     $this->get('/awards/'.$award->getRouteKey())
         ->assertOk()
-        ->assertSee('Нормативно-правова база')
+        ->assertSee('Нормативно-правовий акт')
         ->assertSee('fi-collapsible', false);
 });

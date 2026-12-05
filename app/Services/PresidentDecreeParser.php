@@ -121,7 +121,7 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
      * length. Some of them write the title in the genitive case. The title stays a
      * single award, so all of those names collapse into its name.
      */
-    private const string HERO_OF_UKRAINE_AWARD = 'звання Герой України';
+    private const string HERO_OF_UKRAINE_AWARD = Award::HERO_OF_UKRAINE_NAME;
 
     private const string HERO_OF_UKRAINE_AWARD_PATTERN = '/^звання Геро[яй] України(?!\p{L})/u';
 

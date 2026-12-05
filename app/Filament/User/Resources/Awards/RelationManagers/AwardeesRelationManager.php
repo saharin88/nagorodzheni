@@ -2,13 +2,16 @@
 
 namespace App\Filament\User\Resources\Awards\RelationManagers;
 
+use App\Filament\User\Resources\Awards\Pages\ViewAward;
 use App\Filament\User\Resources\Decrees\DecreeResource;
+use App\Models\Award;
 use App\Models\Awardee;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Lists the awardees of a single award for the visitors of the public panel.
@@ -74,5 +77,17 @@ class AwardeesRelationManager extends RelationManager
                         '0' => __('No'),
                     ]),
             ]);
+    }
+
+    /**
+     * @param  Award&Model  $ownerRecord
+     */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        if ($pageClass === ViewAward::class) {
+            return $ownerRecord->awardees()->exists();
+        }
+
+        return true;
     }
 }

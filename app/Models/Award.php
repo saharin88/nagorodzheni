@@ -55,6 +55,15 @@ class Award extends Model
     public const string STATE_PRIZE_NAME = 'Державна премія України';
 
     /**
+     * The single award the Hero of Ukraine title is recorded under.
+     *
+     * A decree confers the title itself — with the order "Золота Зірка" or with the
+     * order of the State — and the registry keeps every one of those wordings under
+     * this award, so the title never becomes an award of its own.
+     */
+    public const string HERO_OF_UKRAINE_NAME = 'звання Герой України';
+
+    /**
      * The disk the legislative documents of the awards are stored on.
      */
     public const string LEGISLATION_DISK = 'public';
@@ -104,6 +113,14 @@ class Award extends Model
     public function isStatePrize(): bool
     {
         return $this->name === self::STATE_PRIZE_NAME;
+    }
+
+    /**
+     * Tell whether the award is the Hero of Ukraine title.
+     */
+    public function isHeroOfUkraine(): bool
+    {
+        return $this->name === self::HERO_OF_UKRAINE_NAME;
     }
 
     /**
