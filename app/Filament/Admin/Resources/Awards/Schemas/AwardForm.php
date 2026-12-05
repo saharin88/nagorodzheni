@@ -3,10 +3,12 @@
 namespace App\Filament\Admin\Resources\Awards\Schemas;
 
 use App\Contracts\AwardSlugGenerator;
+use App\Models\Award;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -66,6 +68,28 @@ class AwardForm
                     ->automaticallyUpscaleImagesWhenResizing(false)
                     ->preventFilePathTampering()
                     ->openable(),
+                Section::make(__('Regulatory framework'))
+                    ->columns(1)
+                    ->components([
+                        FileUpload::make('legislation_path')
+                            ->label(__('Award legislation PDF'))
+                            ->helperText(__('Upload the legislative basis of the award as a single PDF file of up to 10 MB. The file is published on the public disk.'))
+                            ->disk(Award::LEGISLATION_DISK)
+                            ->directory(Award::LEGISLATION_DIRECTORY)
+                            ->visibility('public')
+                            ->acceptedFileTypes(['application/pdf'])
+                            ->maxSize(10240)
+                            ->previewable(false)
+                            ->downloadable()
+                            ->openable()
+                            ->preventFilePathTampering(),
+                        TextInput::make('legislation_url')
+                            ->label(__('Award legislation URL'))
+                            ->url()
+                            ->maxLength(500)
+                            ->placeholder('https://zakon.rada.gov.ua/laws/show/...')
+                            ->helperText(__('A link to the official document, for example on the Verkhovna Rada website.')),
+                    ]),
             ]);
     }
 }

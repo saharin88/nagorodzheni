@@ -3,6 +3,7 @@
 use App\Contracts\AwardMerger;
 use App\Models\Award;
 use App\Models\Awardee;
+use Illuminate\Support\Facades\Storage;
 
 it('links the awardees of the merged awards to the award with the most awardees', function () {
     $primaryAward = Award::factory()->create(['name' => 'Герой України']);
@@ -87,4 +88,24 @@ it('merges awards without any awardees into the oldest one', function () {
 
     expect(Award::query()->whereKey($oldestAward->getKey())->exists())->toBeTrue()
         ->and(Award::query()->whereKey($newestAward->getKey())->exists())->toBeFalse();
+});
+
+it('removes the legislation documents of the merged duplicate awards', function () {
+    Storage::fake('public');
+
+    Storage::disk('public')->put('awards/legislation/primary.pdf', 'primary document');
+    Storage::disk('public')->put('awards/legislation/duplicate.pdf', 'duplicate document');
+
+    $primaryAward = Award::factory()->create(['legislation_path' => 'awards/legislation/primary.pdf']);
+    $duplicateAward = Award::factory()->create(['legislation_path' => 'awards/legislation/duplicate.pdf']);
+
+    Awardee::factory()->count(2)->for($primaryAward, 'award')->create();
+    Awardee::factory()->for($duplicateAward, 'award')->create();
+
+    app(AwardMerger::class)->merge(
+        Award::query()->whereKey([$primaryAward->getKey(), $duplicateAward->getKey()])->get()
+    );
+
+    Storage::disk('public')->assertExists('awards/legislation/primary.pdf');
+    Storage::disk('public')->assertMissing('awards/legislation/duplicate.pdf');
 });

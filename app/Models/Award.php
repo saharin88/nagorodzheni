@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -20,12 +21,14 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $established_date
  * @property int $sort
  * @property string|null $image_path
+ * @property string|null $legislation_path
+ * @property string|null $legislation_url
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read int|null $awardees_count
  * @property-read int|null $posthumous_awardees_count
  */
-#[Fillable(['name', 'slug', 'description', 'established_date', 'sort', 'image_path'])]
+#[Fillable(['name', 'slug', 'description', 'established_date', 'sort', 'image_path', 'legislation_path', 'legislation_url'])]
 #[ObservedBy(AwardObserver::class)]
 class Award extends Model
 {
@@ -50,6 +53,16 @@ class Award extends Model
      * under the honorary title award.
      */
     public const string STATE_PRIZE_NAME = 'Державна премія України';
+
+    /**
+     * The disk the legislative documents of the awards are stored on.
+     */
+    public const string LEGISLATION_DISK = 'public';
+
+    /**
+     * The directory of the legislative documents on the disk.
+     */
+    public const string LEGISLATION_DIRECTORY = 'awards/legislation';
 
     /**
      * Awards are addressed by their slug instead of the identifier.
@@ -91,5 +104,47 @@ class Award extends Model
     public function isStatePrize(): bool
     {
         return $this->name === self::STATE_PRIZE_NAME;
+    }
+
+    /**
+     * Tell whether the award has a legislative basis to show.
+     *
+     * Either a local document, an official external link, or both may be given.
+     */
+    public function hasLegislation(): bool
+    {
+        return filled($this->legislation_path) || filled($this->legislation_url);
+    }
+
+    /**
+     * Get the public URL of the local legislative document, if one is stored.
+     */
+    public function legislationPdfUrl(): ?string
+    {
+        if (blank($this->legislation_path)) {
+            return null;
+        }
+
+        return Storage::disk(self::LEGISLATION_DISK)->url($this->legislation_path);
+    }
+
+    /**
+     * Delete the given legislative documents from the disk.
+     *
+     * Blank paths are skipped, so an award without a document needs no guard before
+     * the call. Records removed with a mass delete fire no model events, so their
+     * documents have to be passed here by the caller.
+     *
+     * @param  array<int, string|null>  $paths
+     */
+    public static function deleteLegislationFiles(array $paths): void
+    {
+        $paths = array_values(array_filter($paths, filled(...)));
+
+        if ($paths === []) {
+            return;
+        }
+
+        Storage::disk(self::LEGISLATION_DISK)->delete($paths);
     }
 }

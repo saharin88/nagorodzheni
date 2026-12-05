@@ -19,3 +19,12 @@
         }
     }
 }
+
+.right-aligned-section .fi-section-header {
+    justify-content: flex-end;
+}
+
+.right-aligned-section .fi-section-header-content {
+    flex: initial;
+}
+

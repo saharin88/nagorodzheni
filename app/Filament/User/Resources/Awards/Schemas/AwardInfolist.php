@@ -2,12 +2,15 @@
 
 namespace App\Filament\User\Resources\Awards\Schemas;
 
+use App\Models\Award;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Read-only presentation of a single award.
@@ -48,6 +51,18 @@ class AwardInfolist
                             ])
                             ->columns(1)
                             ->columnSpan(['default' => 1, 'md' => fn (Get $get) => blank($get('image_path')) ? 3 : 2]),
+                        Section::make(__('Regulatory framework'))
+                            ->contained(false)
+                            ->extraAttributes(['class' => 'right-aligned-section'])
+                            ->icon(Heroicon::OutlinedDocumentText)
+                            ->columnSpanFull()
+                            ->collapsed()
+                            ->visible(fn (Award $record): bool => $record->hasLegislation())
+                            ->components([
+                                ViewEntry::make('legislation')
+                                    ->hiddenLabel()
+                                    ->view('filament.infolists.entries.award-legislation'),
+                            ]),
                     ]),
             ]);
     }

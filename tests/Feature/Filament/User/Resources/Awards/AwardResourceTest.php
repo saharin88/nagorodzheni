@@ -141,3 +141,64 @@ it('recognises the awards the registry generalizes by their name', function () {
         ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isStatePrize())->toBeFalse()
         ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isHonoraryTitle())->toBeFalse();
 });
+
+it('shows the legislation section with the official link only', function () {
+    $award = Award::factory()->create([
+        'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
+    ]);
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Нормативно-правова база')
+        ->assertSee('Текст документу на сайті Верховної Ради')
+        ->assertSee('https://zakon.rada.gov.ua/laws/show/1155-96', false)
+        ->assertDontSee('<iframe', false);
+});
+
+it('embeds the legislation document with a fallback link', function () {
+    $award = Award::factory()->create(['legislation_path' => 'awards/legislation/statute.pdf']);
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Нормативно-правова база')
+        ->assertSee('Відкрити PDF у новій вкладці або завантажити')
+        ->assertSee('awards/legislation/statute.pdf')
+        ->assertSee('<iframe', false)
+        ->assertDontSee('Текст документу на сайті Верховної Ради');
+});
+
+it('shows both legislation sources in one row when they are both given', function () {
+    $award = Award::factory()->create([
+        'legislation_path' => 'awards/legislation/statute.pdf',
+        'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
+    ]);
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSeeInOrder([
+            'Відкрити PDF у новій вкладці або завантажити',
+            'Текст документу на сайті Верховної Ради',
+        ])
+        ->assertSee('sm:justify-between', false)
+        ->assertSee('<iframe', false);
+});
+
+it('hides the legislation section when the award has no documents', function () {
+    $award = Award::factory()->create();
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertDontSee('Нормативно-правова база')
+        ->assertDontSee('<iframe', false);
+});
+
+it('collapses the legislation section on the award page', function () {
+    $award = Award::factory()->create([
+        'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
+    ]);
+
+    $this->get('/awards/'.$award->getRouteKey())
+        ->assertOk()
+        ->assertSee('Нормативно-правова база')
+        ->assertSee('fi-collapsible', false);
+});

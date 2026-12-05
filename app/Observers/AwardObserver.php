@@ -19,4 +19,31 @@ class AwardObserver
 
         $award->slug = $this->slugGenerator->uniqueSlug($award->name, $award);
     }
+
+    /**
+     * Remove the replaced or dropped legislative document from the disk.
+     *
+     * Filament keeps the previous path as the original value of the record, so the
+     * document that the award no longer points to is deleted here.
+     */
+    public function updated(Award $award): void
+    {
+        if (! $award->wasChanged('legislation_path')) {
+            return;
+        }
+
+        $previousPath = $award->getOriginal('legislation_path');
+
+        if (is_string($previousPath)) {
+            Award::deleteLegislationFiles([$previousPath]);
+        }
+    }
+
+    /**
+     * Remove the legislative document of a deleted award from the disk.
+     */
+    public function deleted(Award $award): void
+    {
+        Award::deleteLegislationFiles([$award->legislation_path]);
+    }
 }

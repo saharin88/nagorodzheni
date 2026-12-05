@@ -10,6 +10,8 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 use function Pest\Livewire\livewire;
 
@@ -327,4 +329,80 @@ it('keeps the slug when the award name changes', function () {
         ->assertHasNoFormErrors();
 
     expect($award->refresh()->slug)->toBe('heroy-ukrayiny');
+});
+
+it('stores the official legislation link of an award', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.legislation_url', 'https://zakon.rada.gov.ua/laws/show/1155-96')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Award::query()->where('name', 'Герой України')->sole()->legislation_url)
+        ->toBe('https://zakon.rada.gov.ua/laws/show/1155-96');
+});
+
+it('rejects an invalid legislation link', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.legislation_url', 'не-посилання')
+        ->callMountedAction()
+        ->assertHasFormErrors([
+            'legislation_url' => 'url',
+        ]);
+
+    expect(Award::query()->where('name', 'Герой України')->exists())->toBeFalse();
+});
+
+it('rejects a legislation link longer than the column allows', function () {
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.legislation_url', 'https://zakon.rada.gov.ua/'.str_repeat('a', 490))
+        ->callMountedAction()
+        ->assertHasFormErrors([
+            'legislation_url' => 'max',
+        ]);
+});
+
+it('stores an uploaded legislation document', function () {
+    Storage::fake('public');
+
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.legislation_path', UploadedFile::fake()->createWithContent(
+            'statute.pdf',
+            "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF",
+        ))
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    $award = Award::query()->where('name', 'Герой України')->sole();
+
+    expect($award->legislation_path)
+        ->toStartWith(Award::LEGISLATION_DIRECTORY.'/')
+        ->toEndWith('.pdf');
+
+    Storage::disk('public')->assertExists($award->legislation_path);
+});
+
+it('rejects a legislation document that is not a pdf', function () {
+    Storage::fake('public');
+
+    livewire(ListAwards::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.legislation_path', UploadedFile::fake()->createWithContent(
+            'statute.txt',
+            'Це не PDF-документ.',
+        ))
+        ->callMountedAction()
+        ->assertHasFormErrors([
+            'legislation_path',
+        ]);
+
+    expect(Award::query()->where('name', 'Герой України')->exists())->toBeFalse();
 });

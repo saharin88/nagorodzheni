@@ -24,6 +24,12 @@ class AwardMerger implements AwardMergerContract
 
         $duplicateAwardIds = array_values(array_diff($awards->pluck('id')->all(), [$primaryAward->getKey()]));
 
+        $legislationPaths = Award::query()
+            ->whereKey($duplicateAwardIds)
+            ->whereNotNull('legislation_path')
+            ->pluck('legislation_path')
+            ->all();
+
         DB::transaction(function () use ($primaryAward, $duplicateAwardIds): void {
             Awardee::query()
                 ->whereIn('award_id', $duplicateAwardIds)
@@ -33,6 +39,10 @@ class AwardMerger implements AwardMergerContract
                 ->whereKey($duplicateAwardIds)
                 ->delete();
         });
+
+        // The mass delete above fires no model events, so the documents of the removed
+        // awards are deleted here instead of in the observer.
+        Award::deleteLegislationFiles($legislationPaths);
 
         Cache::forget(AwardeeSearch::AWARDS_CACHE_KEY);
 
