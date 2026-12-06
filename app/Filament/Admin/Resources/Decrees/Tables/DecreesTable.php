@@ -14,6 +14,8 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\IconPosition;
+use Filament\Support\Enums\IconSize;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -34,6 +36,7 @@ class DecreesTable
             ->defaultSort('date', 'desc')
             ->columns([
                 TextColumn::make('number')
+                    ->label(__('Decree number'))
                     ->alignCenter()
                     ->searchable()
                     ->icon(fn (Decree $record): ?Heroicon => $record->is_hero ? Heroicon::Star : null)
@@ -44,6 +47,7 @@ class DecreesTable
                         : null)
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('number', $search)),
                 TextColumn::make('date')
+                    ->label(__('Decree date'))
                     ->alignCenter()
                     ->date()
                     ->sortable(query: function (Builder $query, string $direction): Builder {
@@ -54,10 +58,6 @@ class DecreesTable
 
                         return $query;
                     }),
-                TextColumn::make('url')
-                    ->url(fn (string $state): string => $state, shouldOpenInNewTab: true)
-                    ->color('primary')
-                    ->toggleable(),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))
                     ->counts([
@@ -113,6 +113,22 @@ class DecreesTable
                     ->placeholder(__('All decrees')),
             ])
             ->recordActions([
+                ActionGroup::make([
+                    Action::make('president')
+                        ->label(__('Decree on the President of Ukraine website'))
+                        ->url(fn ($record) => $record->url, shouldOpenInNewTab: true)
+                        ->visible(fn ($record) => filled($record->url)),
+
+                    Action::make('rada')
+                        ->label(__('Decree on the Verkhovna Rada website'))
+                        ->url(fn ($record) => $record->rada_url, shouldOpenInNewTab: true)
+                        ->visible(fn ($record) => filled($record->rada_url)),
+                ])
+                    ->dropdownWidth(Width::TwoExtraSmall)
+                    ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                    ->link()
+                    ->iconSize(IconSize::Small)
+                    ->label(__('Sources')),
                 ActionGroup::make([
                     Action::make('importAwardees')
                         ->label(__('Import awardees and awards'))

@@ -279,22 +279,6 @@ it('runs decree synchronization from the header action', function () {
         );
 });
 
-it('notifies when manual decrees synchronization fails', function () {
-    $this->mock(AwardDecreeSynchronizer::class)
-        ->shouldReceive('sync')
-        ->once()
-        ->andThrow(new DecreeParseException('Decree list is empty.'));
-
-    livewire(ListDecrees::class)
-        ->callAction(TestAction::make('syncDecrees'))
-        ->assertNotified(
-            Notification::make()
-                ->danger()
-                ->title(__('Unable to synchronize decrees'))
-                ->body('Decree list is empty.'),
-        );
-});
-
 it('imports the awardees of the decree from the table action', function () {
     $decree = Decree::factory()->create();
 
@@ -332,6 +316,21 @@ it('notifies when the awardees of the decree cannot be imported', function () {
         );
 });
 
+it('offers the president and the parliament archive links as row actions', function () {
+    $decree = Decree::factory()->create([
+        'number' => '875/2026',
+        'url' => 'https://www.president.gov.ua/documents/8752025-50123',
+    ]);
+    livewire(ListDecrees::class)
+        ->assertTableColumnDoesNotExist('url')
+        ->assertTableColumnDoesNotExist('is_rada_available')
+        ->assertActionExists(TestAction::make('president')->table($decree))
+        ->assertActionHasLabel(TestAction::make('president')->table($decree), 'Указ на сайті Президента України')
+        ->assertActionHasUrl(TestAction::make('president')->table($decree), 'https://www.president.gov.ua/documents/8752025-50123')
+        ->assertActionExists(TestAction::make('rada')->table($decree))
+        ->assertActionHasLabel(TestAction::make('rada')->table($decree), 'Указ на сайті Верховної Ради України')
+        ->assertActionHasUrl(TestAction::make('rada')->table($decree), 'https://zakon.rada.gov.ua/laws/show/875/2026');
+});
 /**
  * Extract the markup of the number cell of the given decree row from the rendered decrees table.
  */

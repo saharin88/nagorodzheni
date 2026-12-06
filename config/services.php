@@ -1,7 +1,6 @@
 <?php
 
 return [
-
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
@@ -35,4 +34,19 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Verkhovna Rada of Ukraine
+    |--------------------------------------------------------------------------
+    |
+    | The parliament archive addresses a document by its number alone, so a decree
+    | can be linked there without any request being made. The base address lives in
+    | the configuration rather than in the code, so a change of the archive host or
+    | a mirror does not require a release.
+    |
+    */
+
+    'rada' => [
+        'documents_url' => env('RADA_DOCUMENTS_URL', 'https://zakon.rada.gov.ua/laws/show'),
+    ],
 ];

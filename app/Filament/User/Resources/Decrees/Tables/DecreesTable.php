@@ -5,7 +5,11 @@ namespace App\Filament\User\Resources\Decrees\Tables;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Decree;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Support\Enums\IconPosition;
+use Filament\Support\Enums\IconSize;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -64,11 +68,6 @@ class DecreesTable
                     ->color('primary')
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make('url')
-                    ->label(__('Decree URL'))
-                    ->url(fn (string $state): string => $state, shouldOpenInNewTab: true)
-                    ->color('primary')
-                    ->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('decree_year')
@@ -95,6 +94,24 @@ class DecreesTable
                 TernaryFilter::make('is_hero')
                     ->label(__('Hero of Ukraine title'))
                     ->placeholder(__('All decrees')),
+            ])
+            ->recordActions([
+                ActionGroup::make([
+                    Action::make('president')
+                        ->label(__('Decree on the President of Ukraine website'))
+                        ->url(fn ($record) => $record->url, shouldOpenInNewTab: true)
+                        ->visible(fn ($record) => filled($record->url)),
+
+                    Action::make('rada')
+                        ->label(__('Decree on the Verkhovna Rada website'))
+                        ->url(fn ($record) => $record->rada_url, shouldOpenInNewTab: true)
+                        ->visible(fn ($record) => filled($record->rada_url)),
+                ])
+                    ->dropdownWidth(Width::TwoExtraSmall)
+                    ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                    ->link()
+                    ->iconSize(IconSize::Small)
+                    ->label(__('Sources')),
             ]);
     }
 }

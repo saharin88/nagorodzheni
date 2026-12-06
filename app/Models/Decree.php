@@ -6,6 +6,7 @@ use Database\Factories\DecreeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $updated_at
  * @property-read int|null $awardees_count
  * @property-read int|null $posthumous_awardees_count
+ * @property-read string $rada_url
  */
 #[Fillable(['number', 'date', 'url', 'is_hero'])]
 class Decree extends Model
@@ -87,6 +89,25 @@ class Decree extends Model
     public static function slugToNumber(string $slug): string
     {
         return preg_replace('/^(\d+)-(\d{4})$/', '$1/$2', $slug) ?? $slug;
+    }
+
+    /**
+     * The address of the decree in the archive of the Verkhovna Rada of Ukraine.
+     *
+     * The `url` column keeps the president.gov.ua page, whose address ends with a hash
+     * that cannot be derived, so it is used as is. The parliament archive addresses a
+     * document by the number alone, so this address is built from the number: the decree
+     * "460/2008" resolves to https://zakon.rada.gov.ua/laws/show/460/2008.
+     *
+     * @return Attribute<non-falsy-string, never>
+     */
+    protected function radaUrl(): Attribute
+    {
+        return Attribute::get(fn (): string => sprintf(
+            '%s/%s',
+            rtrim((string) config('services.rada.documents_url'), '/'),
+            $this->number,
+        ));
     }
 
     /**
