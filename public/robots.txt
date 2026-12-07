@@ -1,2 +1,55 @@
+# AI training crawlers and bulk scrapers
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: Meta-ExternalAgent
+User-agent: Amazonbot
+User-agent: MistralAI-Training
+User-agent: Bytespider
+User-agent: Diffbot
+User-agent: ImagesiftBot
+User-agent: Omgilibot
+User-agent: YouBot
+User-agent: cohere-ai
+Disallow: /
+
+# AI answer engines and live user-triggered fetchers
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: anthropic-ai
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Meta-WebIndexer
+User-agent: Meta-ExternalFetcher
+User-agent: Amzn-SearchBot
+User-agent: Amzn-User
+User-agent: MistralAI-Index
+User-agent: MistralAI-User
+User-agent: DuckAssistBot
+User-agent: GoogleOther
+User-agent: Google-CloudVertexBot
+Disallow: /
+
+# Traditional search engines
 User-agent: *
-Disallow:
+Allow: /
+
+# Filament v5 table state & pagination permutations
+Disallow: /*?*filters
+Disallow: /*?*search=
+Disallow: /*?*columnSearches
+Disallow: /*?*sort=
+Disallow: /*?*cursor=
+Disallow: /*?*page=
+Disallow: /*?*perPage=
+
+# Livewire v4 hashed action endpoints (keep /livewire-*/livewire*.js & /js/filament/* crawlable)
+Disallow: /livewire-*/update
+
+# Non-HTML / internal application endpoints
+Disallow: /mcp
+Disallow: /up
