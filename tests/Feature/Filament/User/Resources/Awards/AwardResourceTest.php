@@ -21,6 +21,7 @@ it('lists the awards without any mutation actions', function () {
 
     livewire(ListAwards::class)
         ->assertOk()
+        ->loadTable()
         ->assertCanSeeTableRecords([$award])
         ->assertActionDoesNotExist('create')
         ->assertActionDoesNotExist(TestAction::make('edit')->table($award))
@@ -47,6 +48,7 @@ it('sorts the awards by their sort position', function () {
     $firstAward = Award::factory()->create(['name' => 'Перша нагорода', 'sort' => 1]);
 
     livewire(ListAwards::class)
+        ->loadTable()
         ->assertCanSeeTableRecords([$firstAward, $secondAward, $thirdAward], inOrder: true);
 });
 
@@ -109,6 +111,7 @@ it('links an award in the table to its slug page', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
 
     livewire(ListAwards::class)
+        ->loadTable()
         ->assertSee(AwardResource::getUrl('view', ['record' => $award]));
 });
 

@@ -16,6 +16,7 @@ it('lists the awardees without any mutation actions', function () {
 
     livewire(ListAwardees::class)
         ->assertOk()
+        ->loadTable()
         ->assertCanSeeTableRecords([$awardee])
         ->assertActionDoesNotExist('create')
         ->assertActionDoesNotExist(TestAction::make('edit')->table($awardee))
@@ -29,6 +30,7 @@ it('filters the awardees by rank', function () {
     $otherAwardee = Awardee::factory()->create(['rank' => 'солдата']);
 
     livewire(ListAwardees::class)
+        ->loadTable()
         ->filterTable('rank', ['капітана'])
         ->assertCanSeeTableRecords([$awardee])
         ->assertCanNotSeeTableRecords([$otherAwardee]);

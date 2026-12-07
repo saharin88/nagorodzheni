@@ -14,6 +14,7 @@ class AwardeesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->lazyLoaded()
             ->defaultSort('full_name')
             ->columns(components: [
                 TextColumn::make('rank')
