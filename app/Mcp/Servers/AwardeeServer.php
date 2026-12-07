@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Prompts\CheckAwardeePrompt;
 use App\Mcp\Tools\ListAwardsTool;
 use App\Mcp\Tools\ListDecreeAwardeesTool;
 use App\Mcp\Tools\SearchAwardeesTool;
@@ -11,10 +12,11 @@ use Laravel\Mcp\Server\Attributes\Cacheable;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
+use Laravel\Mcp\Server\Prompt;
 use Laravel\Mcp\Server\Tool;
 
 #[Name('Awardee Registry')]
-#[Version('1.3.0')]
+#[Version('1.4.0')]
 #[Instructions('Provides data about people awarded with Ukrainian state awards by presidential decrees. Names are stored in Ukrainian: the genitive form is kept exactly as written in the decree, and the nominative form is available when known. A person awarded several times has a separate record per award.
 
 Turn the wording of the user into tool arguments:
@@ -44,6 +46,15 @@ class AwardeeServer extends Server
         SearchAwardeesTool::class,
         ListDecreeAwardeesTool::class,
         ListAwardsTool::class,
+    ];
+
+    /**
+     * The prompts registered with this MCP server.
+     *
+     * @var array<int, class-string<Prompt>>
+     */
+    protected array $prompts = [
+        CheckAwardeePrompt::class,
     ];
 
     protected function cacheHints(): array

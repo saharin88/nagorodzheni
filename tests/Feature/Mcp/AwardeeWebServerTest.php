@@ -44,6 +44,35 @@ it('lists the awardee tools over the public web endpoint', function () {
         ->assertJsonPath('result.tools.1.name', 'list_decree_awardees');
 });
 
+it('lists the awardee prompt with its name argument over the public web endpoint', function () {
+    $this->postJson('/mcp/awarded', mcpPayload('prompts/list'))
+        ->assertOk()
+        ->assertJsonPath('result.prompts.0.name', 'check_awardee')
+        ->assertJsonPath('result.prompts.0.arguments.0.name', 'name')
+        ->assertJsonPath('result.prompts.0.arguments.0.required', true);
+});
+
+it('returns the awardee check prompt over the public web endpoint', function () {
+    $response = $this->postJson('/mcp/awarded', mcpPayload('prompts/get', [
+        'name' => 'check_awardee',
+        'arguments' => ['name' => 'Петренко'],
+    ]))
+        ->assertOk()
+        ->assertJsonPath('result.messages.0.role', 'user')
+        ->assertJsonPath('result.messages.0.content.type', 'text');
+
+    expect($response->json('result.messages.0.content.text'))
+        ->toContain('Call search_awardees with query «Петренко» and limit 50');
+});
+
+it('rejects the awardee prompt without a name over the web endpoint', function () {
+    $this->postJson('/mcp/awarded', mcpPayload('prompts/get', [
+        'name' => 'check_awardee',
+    ]))
+        ->assertStatus(400)
+        ->assertJsonPath('error.code', -32602);
+});
+
 it('answers the modern protocol discovery without authentication', function () {
     $payload = mcpModernPayload('server/discover');
 
