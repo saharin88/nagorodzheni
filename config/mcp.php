@@ -12,6 +12,18 @@
 */
 
 return [
+    /*
+    |--------------------------------------------------------------------------
+    | Web Endpoint Path
+    |--------------------------------------------------------------------------
+    |
+    | The path of the public Streamable HTTP endpoint. It is registered in
+    | routes/ai.php and published on the "Information" page of the user panel,
+    | so both read this value instead of repeating the literal.
+    |
+    */
+
+    'web_path' => (string) env('MCP_WEB_PATH', '/mcp'),
 
     /*
     |--------------------------------------------------------------------------
@@ -97,5 +109,4 @@ return [
         'tools_list_ttl_ms' => (int) env('MCP_TOOLS_LIST_CACHE_TTL_MS', 30000),
         'server_discover_ttl_ms' => (int) env('MCP_SERVER_DISCOVER_CACHE_TTL_MS', 60000),
     ],
-
 ];

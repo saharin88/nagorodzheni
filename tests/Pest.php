@@ -58,6 +58,17 @@ function decreeUrl(string $path): string
 }
 
 /**
+ * The path of the public MCP endpoint, built from the configured value.
+ *
+ * Tests request the endpoint through this helper instead of repeating the
+ * literal, so a different MCP_WEB_PATH keeps the suite meaningful.
+ */
+function mcpEndpointPath(): string
+{
+    return '/'.trim((string) config('mcp.web_path', '/mcp'), '/');
+}
+
+/**
  * Read one of the committed decree page fixtures.
  */
 function decreeFixture(string $fileName): string

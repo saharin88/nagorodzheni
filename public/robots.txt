@@ -1,2 +1,28 @@
+# AI crawlers that collect content for model training and answer engines.
+# They are asked to stay away; search engines stay welcome so that people can
+# still find the registry. robots.txt is advisory: the contact address is kept
+# out of the page source as well, so a crawler that ignores this file gets
+# nothing to harvest. See app/Livewire/ContactEmail.php.
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: Google-Extended
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: FacebookBot
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: PerplexityBot
+User-agent: Applebot-Extended
+User-agent: Cohere-ai
+User-agent: Diffbot
+User-agent: ImagesiftBot
+User-agent: Omgilibot
+User-agent: YouBot
+Disallow: /
+
 User-agent: *
-Disallow:
+Allow: /

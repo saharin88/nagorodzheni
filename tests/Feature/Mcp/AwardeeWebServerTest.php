@@ -37,7 +37,7 @@ function mcpModernPayload(string $method, array $params = [], int|string $id = 1
 }
 
 it('lists the awardee tools over the public web endpoint', function () {
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'))
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'))
         ->assertOk()
         ->assertJsonPath('jsonrpc', '2.0')
         ->assertJsonPath('result.tools.0.name', 'search_awardees')
@@ -45,7 +45,7 @@ it('lists the awardee tools over the public web endpoint', function () {
 });
 
 it('lists the awardee prompt with its name argument over the public web endpoint', function () {
-    $this->postJson('/mcp/awarded', mcpPayload('prompts/list'))
+    $this->postJson(mcpEndpointPath(), mcpPayload('prompts/list'))
         ->assertOk()
         ->assertJsonPath('result.prompts.0.name', 'check_awardee')
         ->assertJsonPath('result.prompts.0.arguments.0.name', 'name')
@@ -53,7 +53,7 @@ it('lists the awardee prompt with its name argument over the public web endpoint
 });
 
 it('returns the awardee check prompt over the public web endpoint', function () {
-    $response = $this->postJson('/mcp/awarded', mcpPayload('prompts/get', [
+    $response = $this->postJson(mcpEndpointPath(), mcpPayload('prompts/get', [
         'name' => 'check_awardee',
         'arguments' => ['name' => 'Петренко'],
     ]))
@@ -66,7 +66,7 @@ it('returns the awardee check prompt over the public web endpoint', function () 
 });
 
 it('rejects the awardee prompt without a name over the web endpoint', function () {
-    $this->postJson('/mcp/awarded', mcpPayload('prompts/get', [
+    $this->postJson(mcpEndpointPath(), mcpPayload('prompts/get', [
         'name' => 'check_awardee',
     ]))
         ->assertStatus(400)
@@ -76,7 +76,7 @@ it('rejects the awardee prompt without a name over the web endpoint', function (
 it('answers the modern protocol discovery without authentication', function () {
     $payload = mcpModernPayload('server/discover');
 
-    $this->postJson('/mcp/awarded', $payload, [
+    $this->postJson(mcpEndpointPath(), $payload, [
         'MCP-Protocol-Version' => '2026-07-28',
         'Mcp-Method' => 'server/discover',
     ])
@@ -90,7 +90,7 @@ it('returns public cache hints for modern metadata methods', function () {
         'mcp.cache_hints.server_discover_ttl_ms' => 90000,
     ]);
 
-    $this->postJson('/mcp/awarded', mcpModernPayload('tools/list'), [
+    $this->postJson(mcpEndpointPath(), mcpModernPayload('tools/list'), [
         'MCP-Protocol-Version' => '2026-07-28',
         'Mcp-Method' => 'tools/list',
     ])
@@ -98,7 +98,7 @@ it('returns public cache hints for modern metadata methods', function () {
         ->assertJsonPath('result.ttlMs', 45000)
         ->assertJsonPath('result.cacheScope', 'public');
 
-    $this->postJson('/mcp/awarded', mcpModernPayload('server/discover'), [
+    $this->postJson(mcpEndpointPath(), mcpModernPayload('server/discover'), [
         'MCP-Protocol-Version' => '2026-07-28',
         'Mcp-Method' => 'server/discover',
     ])
@@ -113,7 +113,7 @@ it('does not attach cache hints to tools/call responses', function () {
         'full_name_nominative' => 'Антонюк Іван Олександрович',
     ]);
 
-    $this->postJson('/mcp/awarded', mcpModernPayload('tools/call', [
+    $this->postJson(mcpEndpointPath(), mcpModernPayload('tools/call', [
         'name' => 'search_awardees',
         'arguments' => ['query' => 'Антонюк'],
     ]), [
@@ -133,7 +133,7 @@ it('searches the awardees over the public web endpoint', function () {
         'rank' => 'молодшого лейтенанта',
     ]);
 
-    $this->postJson('/mcp/awarded', mcpPayload('tools/call', [
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/call', [
         'name' => 'search_awardees',
         'arguments' => ['query' => 'Антонюк Іван', 'limit' => 5],
     ]))
@@ -144,7 +144,7 @@ it('searches the awardees over the public web endpoint', function () {
 });
 
 it('rejects the non-POST methods used for server pushed messages', function (string $method) {
-    $this->call($method, '/mcp/awarded')
+    $this->call($method, mcpEndpointPath())
         ->assertStatus(405)
         ->assertHeader('Allow', 'POST');
 })->with(['GET', 'DELETE']);
@@ -152,10 +152,10 @@ it('rejects the non-POST methods used for server pushed messages', function (str
 it('accepts browser clients from the application origin only', function () {
     $server = config('app.url');
 
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'), ['Origin' => $server])
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'), ['Origin' => $server])
         ->assertOk();
 
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'), ['Origin' => 'https://evil.example'])
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'), ['Origin' => 'https://evil.example'])
         ->assertForbidden()
         ->assertJsonPath('error.message', 'Forbidden: The request origin is not allowed.');
 });
@@ -163,21 +163,21 @@ it('accepts browser clients from the application origin only', function () {
 it('allows the configured origins for browser clients', function () {
     config(['mcp.allowed_origins' => ['https://inspector.example']]);
 
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'), ['Origin' => 'https://inspector.example'])
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'), ['Origin' => 'https://inspector.example'])
         ->assertOk();
 });
 
 it('accepts MCP requests below the configured body size limit', function () {
     config(['mcp.max_body_bytes' => 2048]);
 
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'))
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'))
         ->assertOk();
 });
 
 it('rejects MCP requests that exceed the configured body size limit', function () {
     config(['mcp.max_body_bytes' => 128]);
 
-    $this->postJson('/mcp/awarded', mcpPayload('tools/call', [
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/call', [
         'name' => 'search_awardees',
         'arguments' => ['query' => str_repeat('А', 200)],
     ]))
@@ -193,9 +193,9 @@ it('rate limits the requests of a single IP address', function () {
 
     $payload = mcpPayload('tools/list');
 
-    $this->postJson('/mcp/awarded', $payload)->assertOk();
-    $this->postJson('/mcp/awarded', $payload)->assertOk();
-    $this->postJson('/mcp/awarded', $payload)
+    $this->postJson(mcpEndpointPath(), $payload)->assertOk();
+    $this->postJson(mcpEndpointPath(), $payload)->assertOk();
+    $this->postJson(mcpEndpointPath(), $payload)
         ->assertTooManyRequests()
         ->assertJsonPath('jsonrpc', '2.0')
         ->assertJsonPath('id', 1)
@@ -210,9 +210,9 @@ it('rate limits globally even when per IP budget is still available', function (
 
     $payload = mcpPayload('tools/list');
 
-    $this->postJson('/mcp/awarded', $payload)->assertOk();
-    $this->postJson('/mcp/awarded', $payload)->assertOk();
-    $this->postJson('/mcp/awarded', $payload)
+    $this->postJson(mcpEndpointPath(), $payload)->assertOk();
+    $this->postJson(mcpEndpointPath(), $payload)->assertOk();
+    $this->postJson(mcpEndpointPath(), $payload)
         ->assertTooManyRequests()
         ->assertJsonPath('error.code', -32000);
 });
@@ -224,18 +224,18 @@ it('applies a stricter limit to tools/call than tools/list', function () {
         'mcp.tool_call_rate_limit' => 2,
     ]);
 
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'))->assertOk();
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'))->assertOk();
-    $this->postJson('/mcp/awarded', mcpPayload('tools/list'))->assertOk();
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'))->assertOk();
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'))->assertOk();
+    $this->postJson(mcpEndpointPath(), mcpPayload('tools/list'))->assertOk();
 
     $toolCallPayload = mcpPayload('tools/call', [
         'name' => 'search_awardees',
         'arguments' => ['is_posthumous' => true],
     ]);
 
-    $this->postJson('/mcp/awarded', $toolCallPayload)->assertOk();
-    $this->postJson('/mcp/awarded', $toolCallPayload)->assertOk();
-    $this->postJson('/mcp/awarded', $toolCallPayload)
+    $this->postJson(mcpEndpointPath(), $toolCallPayload)->assertOk();
+    $this->postJson(mcpEndpointPath(), $toolCallPayload)->assertOk();
+    $this->postJson(mcpEndpointPath(), $toolCallPayload)
         ->assertTooManyRequests()
         ->assertJsonPath('jsonrpc', '2.0')
         ->assertJsonPath('id', 1)
