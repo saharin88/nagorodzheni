@@ -22,6 +22,7 @@ it('lists the decrees without any mutation actions', function () {
 
     livewire(ListDecrees::class)
         ->assertOk()
+        ->loadTable()
         ->assertCanSeeTableRecords([$decree])
         ->assertActionDoesNotExist('create')
         ->assertActionDoesNotExist(TestAction::make('importAwardees')->table($decree))
@@ -43,6 +44,7 @@ it('filters the decrees that confer the Hero of Ukraine title', function () {
     $awardDecree = Decree::factory()->create(['is_hero' => false]);
 
     livewire(ListDecrees::class)
+        ->loadTable()
         ->filterTable('is_hero', true)
         ->assertCanSeeTableRecords([$heroDecree])
         ->assertCanNotSeeTableRecords([$awardDecree])
@@ -58,6 +60,7 @@ it('links a decree in the table to its view page', function () {
         ->toEndWith('/decrees/875-2026');
 
     livewire(ListDecrees::class)
+        ->loadTable()
         ->assertSee(DecreeResource::getUrl('view', ['record' => $decree]));
 });
 

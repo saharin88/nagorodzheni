@@ -23,6 +23,7 @@ class DecreesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->lazyLoaded()
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
             ->recordUrl(fn (Decree $record): string => DecreeResource::getUrl('view', ['record' => $record]))

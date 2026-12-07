@@ -15,6 +15,7 @@ class AwardsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->lazyLoaded()
             ->defaultPaginationPageOption(50)
             ->defaultSort('sort')
             ->recordUrl(fn (Award $record): string => AwardResource::getUrl('view', ['record' => $record]))
