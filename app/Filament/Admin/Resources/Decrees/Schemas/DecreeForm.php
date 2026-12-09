@@ -56,6 +56,8 @@ class DecreeForm
                                 ->requiredIfAccepted('url'),
                             Hidden::make('is_hero')
                                 ->default(false),
+                            Hidden::make('is_amendment')
+                                ->default(false),
                             Hidden::make('importAwardees')
                                 ->default(false),
                         ])
@@ -69,6 +71,7 @@ class DecreeForm
                                 $set('number', $decreeMetaParser->getDecreeNumber($url));
                                 $set('date', $decreeMetaParser->getDecreeDate($url)->toDateString());
                                 $set('is_hero', $decreeMetaParser->isHeroDecree($url));
+                                $set('is_amendment', $decreeMetaParser->isAmendmentDecree($url));
                             } catch (InvalidArgumentException|RequestException|DecreeParseException $exception) {
                                 Log::error('Failed to parse decree meta', [
                                     'url' => $url,
@@ -97,6 +100,11 @@ class DecreeForm
                             TextEntry::make('review_url')
                                 ->label(__('Decree URL'))
                                 ->state(fn (Get $get): string => (string) ($get('url') ?? '')),
+                            TextEntry::make('review_type')
+                                ->label(__('Decree type'))
+                                ->state(fn (Get $get): string => $get('is_amendment')
+                                    ? __('Amendment of other decrees')
+                                    : __('Awarding decree')),
                         ]),
                 ])
                     ->submitAction(

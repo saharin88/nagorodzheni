@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LinksDecreeAmendments;
 use Database\Factories\DecreeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -19,17 +20,22 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon $date
  * @property string $url
  * @property bool $is_hero
+ * @property bool $is_amendment
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read int|null $awardees_count
  * @property-read int|null $posthumous_awardees_count
  * @property-read string $rada_url
+ * @property-read string|null $amendment_note
+ * @property-read bool|null $has_amendments
+ * @property-read bool|null $has_pending_amendments
+ * @property-read bool|null $has_applied_amendments
  */
-#[Fillable(['number', 'date', 'url', 'is_hero'])]
+#[Fillable(['number', 'date', 'url', 'is_hero', 'is_amendment'])]
 class Decree extends Model
 {
     /** @use HasFactory<DecreeFactory> */
-    use HasFactory;
+    use HasFactory, LinksDecreeAmendments;
 
     /**
      * @return HasMany<Awardee, $this>
@@ -37,6 +43,26 @@ class Decree extends Model
     public function awardees(): HasMany
     {
         return $this->hasMany(Awardee::class);
+    }
+
+    /**
+     * Get the links to the decrees this decree amends.
+     *
+     * @return HasMany<DecreeAmendment, $this>
+     */
+    public function amendmentLinks(): HasMany
+    {
+        return $this->hasMany(DecreeAmendment::class, 'amending_decree_id');
+    }
+
+    /**
+     * Get the links of the decrees that amend this decree.
+     *
+     * @return HasMany<DecreeAmendment, $this>
+     */
+    public function amendmentReferences(): HasMany
+    {
+        return $this->hasMany(DecreeAmendment::class, 'amended_decree_id');
     }
 
     /**
@@ -143,6 +169,45 @@ class Decree extends Model
     }
 
     /**
+     * Build the note that tells the visitors which decree amended this one.
+     *
+     * The decrees that correct the registry are stored apart from the awardees they
+     * correct, so the note is generated from the links of the decrees that amend this
+     * one. Only the applied links are shown: a stored link means the correction is
+     * known, while the applied mark means it has reached the registry.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function amendmentNote(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            $this->loadMissing('amendmentReferences.amendingDecree');
+
+            $applied = $this->amendmentReferences
+                ->filter(fn (DecreeAmendment $link): bool => $link->isApplied())
+                ->sortBy(fn (DecreeAmendment $link): string => sprintf(
+                    '%s-%010d',
+                    $link->amendingDecree->date->toDateString(),
+                    $link->amendingDecree->getKey(),
+                ));
+
+            if ($applied->isEmpty()) {
+                return null;
+            }
+
+            return $applied
+                ->map(fn (DecreeAmendment $link): string => __(
+                    'Is amended by the Decree of the President of Ukraine of :date No. :number',
+                    [
+                        'date' => $link->amendingDecree->date->format('d.m.Y'),
+                        'number' => $link->amendingDecree->number,
+                    ],
+                ))
+                ->implode("\n");
+        });
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -152,6 +217,7 @@ class Decree extends Model
         return [
             'date' => 'date',
             'is_hero' => 'boolean',
+            'is_amendment' => 'boolean',
         ];
     }
 }

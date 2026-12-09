@@ -15,7 +15,7 @@ interface AwardDecreeSynchronizer
      * Store the decrees about state awards that the President's site published since the last run,
      * together with the awardees they mention.
      *
-     * @return array{added: int, awardees: int, skipped: int}
+     * @return array{added: int, awardees: int, amendments: int, skipped: int}
      *
      * @throws DecreeParseException when the decree list cannot be read
      */

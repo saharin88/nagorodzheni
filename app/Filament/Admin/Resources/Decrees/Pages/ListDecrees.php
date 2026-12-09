@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Decrees\Pages;
 
 use App\Contracts\AwardDecreeSynchronizer;
+use App\Contracts\DecreeAmendmentImporter as DecreeAmendmentImporterContract;
 use App\Exceptions\AwardeeNameInflectionException;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Decrees\DecreeResource;
@@ -52,9 +53,10 @@ class ListDecrees extends ListRecords
                                 ? __('Synchronization completed with errors')
                                 : __('Synchronization completed')
                         )
-                        ->body(__('New decrees: :added, Imported awardees: :awardees, Skipped decrees: :skipped', [
+                        ->body(__('New decrees: :added, Imported awardees: :awardees, Linked amendments: :amendments, Skipped decrees: :skipped', [
                             'added' => $result['added'],
                             'awardees' => $result['awardees'],
+                            'amendments' => $result['amendments'],
                             'skipped' => $result['skipped'],
                         ]));
 
@@ -76,8 +78,15 @@ class ListDecrees extends ListRecords
                     array $arguments,
                     Decree $record,
                     DecreeAwardeeImporter $decreeAwardeeImporter,
+                    DecreeAmendmentImporterContract $amendmentImporter,
                     CreateAction $action,
                 ): void {
+                    if ($record->is_amendment) {
+                        $this->linkAmendments($record, $amendmentImporter, $action);
+
+                        return;
+                    }
+
                     if (! ($arguments['importAwardees'] ?? false)) {
                         return;
                     }
@@ -111,5 +120,43 @@ class ListDecrees extends ListRecords
                         ->title(__('Decree added'))
                 ),
         ];
+    }
+
+    /**
+     * Link the decrees an amending decree changes.
+     *
+     * An amending decree awards nobody, so the button that imports the awardees links
+     * the targets of the amendment instead, and the decree is removed again when the
+     * links cannot be read.
+     */
+    private function linkAmendments(
+        Decree $record,
+        DecreeAmendmentImporterContract $amendmentImporter,
+        CreateAction $action,
+    ): void {
+        try {
+            $linkedAmendmentsCount = $amendmentImporter->import($record);
+        } catch (InvalidArgumentException|RequestException|DecreeParseException $exception) {
+            Log::error('Failed to link the amendments right after creation', [
+                'decree' => $record->getKey(),
+                'exception' => $exception,
+            ]);
+
+            Notification::make()
+                ->danger()
+                ->title(__('Unable to link the amendments'))
+                ->body($exception->getMessage())
+                ->send();
+
+            $action->halt(shouldRollBackDatabaseTransaction: true);
+
+            return;
+        }
+
+        Notification::make()
+            ->success()
+            ->title(__('Amendments linked'))
+            ->body(__('Linked amendments: :count', ['count' => $linkedAmendmentsCount]))
+            ->send();
     }
 }

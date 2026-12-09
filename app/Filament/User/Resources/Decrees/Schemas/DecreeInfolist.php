@@ -30,6 +30,10 @@ class DecreeInfolist
                             ->color('primary')
                             ->limit(60)
                             ->tooltip(fn (?string $state): ?string => $state),
+                        TextEntry::make('amendment_note')
+                            ->hiddenLabel()
+                            ->listWithLineBreaks()
+                            ->visible(fn (Decree $record): bool => filled($record->amendment_note)),
                     ]),
             ]);
     }

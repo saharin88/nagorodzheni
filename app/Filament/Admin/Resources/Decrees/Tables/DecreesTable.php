@@ -34,18 +34,32 @@ class DecreesTable
         return $table
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withExists([
+                'amendmentReferences as has_amendments',
+                'amendmentReferences as has_pending_amendments' => fn (Builder $query
+                ): Builder => $query->whereNull('applied_at'),
+                'amendmentReferences as has_applied_amendments' => fn (Builder $query
+                ): Builder => $query->whereNotNull('applied_at'),
+            ]))
             ->columns([
                 TextColumn::make('number')
                     ->label(__('Decree number'))
                     ->alignCenter()
                     ->searchable()
-                    ->icon(fn (Decree $record): ?Heroicon => $record->is_hero ? Heroicon::Star : null)
+                    ->icon(fn (Decree $record): ?Heroicon => match (true) {
+                        $record->is_hero => Heroicon::Star,
+                        $record->is_amendment => Heroicon::OutlinedPencilSquare,
+                        default => null,
+                    })
                     ->iconColor('warning')
                     ->iconPosition(IconPosition::After)
-                    ->tooltip(fn (Decree $record): array|string|null => $record->is_hero
-                        ? __('Decree about conferring the Hero of Ukraine title')
-                        : null)
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('number', $search)),
+                    ->tooltip(fn (Decree $record): array|string|null => match (true) {
+                        $record->is_hero => __('Decree about conferring the Hero of Ukraine title'),
+                        $record->is_amendment => __('Decree that amends other decrees'),
+                        default => null,
+                    })
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('number',
+                        $search)),
                 TextColumn::make('date')
                     ->label(__('Decree date'))
                     ->alignCenter()
@@ -68,11 +82,18 @@ class DecreesTable
                     ->url(fn ($state, Decree $record): ?string => $state > 0 ? AwardeeResource::getFilteredIndexUrl([
                         'decree' => [$record->getKey()],
                     ]) : null)
-                    ->suffix(fn (Decree $record): string => $record->posthumous_awardees_count > 0
-                        ? ' '.($record->posthumous_awardees_count < $record->awardees_count
-                            ? __('(:count posthumous)', ['count' => $record->posthumous_awardees_count])
-                            : __('(posthumous)'))
-                        : '')
+                    ->suffix(fn (Decree $record): string => $record->is_amendment
+                        ? ''
+                        : ($record->posthumous_awardees_count > 0
+                            ? ' '.($record->posthumous_awardees_count < $record->awardees_count
+                                ? __('(:count posthumous)', ['count' => $record->posthumous_awardees_count])
+                                : __('(posthumous)'))
+                            : ''))
+                    ->formatStateUsing(fn (
+                        $state,
+                        Decree $record
+                    ): string => $record->is_amendment ? '—' : (string) $state)
+                    ->placeholder('')
                     ->alignCenter()
                     ->color('primary')
                     ->sortable()
@@ -111,6 +132,9 @@ class DecreesTable
                 TernaryFilter::make('is_hero')
                     ->label(__('Hero of Ukraine title'))
                     ->placeholder(__('All decrees')),
+                TernaryFilter::make('is_amendment')
+                    ->label(__('Decrees with amendments'))
+                    ->placeholder(__('All decrees')),
             ])
             ->recordActions([
                 ActionGroup::make([
@@ -132,6 +156,8 @@ class DecreesTable
                 ActionGroup::make([
                     Action::make('importAwardees')
                         ->label(__('Import awardees and awards'))
+                        ->visible(fn (Decree $record
+                        ): bool => ! $record->is_amendment && ! $record->has_applied_amendments)
                         ->icon(Heroicon::OutlinedArrowDownTray)
                         ->requiresConfirmation()
                         ->modalHeading(__('Import awardees and awards'))
@@ -161,8 +187,40 @@ class DecreesTable
                                 ->body(__('Imported awardees: :count', ['count' => $importedAwardeesCount]))
                                 ->send();
                         }),
+                    Action::make('amendments')
+                        ->label(__('Amendments'))
+                        ->icon(Heroicon::OutlinedPencilSquare)
+                        ->visible(fn (Decree $record): bool => $record->is_amendment)
+                        ->modalHeading(fn (Decree $record): string => __('Amendments of the decree #:number',
+                            ['number' => $record->number]))
+                        ->modalContent(fn (Decree $record) => view('filament.tables.columns.decree-amendments',
+                            ['decree' => $record]))
+                        ->modalWidth(Width::Medium)
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel(__('Close')),
+                    Action::make('toggleAmendmentsApplied')
+                        ->label(fn (Decree $record): string => $record->has_pending_amendments
+                            ? __('Mark the amendments as applied')
+                            : __('Cancel the amendments applied mark'))
+                        ->icon(Heroicon::OutlinedCheckCircle)
+                        ->color(fn (Decree $record): string => $record->has_pending_amendments ? 'warning' : 'gray')
+                        ->requiresConfirmation()
+                        ->visible(fn (Decree $record): bool => (bool) $record->has_amendments)
+                        ->action(function (Decree $record): void {
+                            $isPending = $record->amendmentReferences()->whereNull('applied_at')->exists();
+
+                            $record->amendmentReferences()->update(['applied_at' => $isPending ? now() : null]);
+
+                            Notification::make()
+                                ->success()
+                                ->title($isPending
+                                    ? __('Amendments applied')
+                                    : __('Amendments applied mark cancelled'))
+                                ->send();
+                        }),
                     DeleteAction::make(),
-                ]),
+                ])
+                    ->dropdownWidth(fn (Decree $record): ?Width => $record->has_amendments ? Width::Small : null),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
