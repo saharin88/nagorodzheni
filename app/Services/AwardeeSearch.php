@@ -124,6 +124,9 @@ class AwardeeSearch implements AwardeeSearchContract
     /**
      * Find the newest decree, optionally the newest one that mentions the given awards.
      *
+     * The decrees that only amend other decrees are never the latest award decree: they
+     * award nobody, so an amended decree would otherwise answer with an empty list.
+     *
      * @param  list<int>  $awardIds
      */
     public function findLatestDecree(array $awardIds = [], ?bool $isPosthumous = null): ?Decree
@@ -131,6 +134,7 @@ class AwardeeSearch implements AwardeeSearchContract
         $isFiltered = $awardIds !== [] || $isPosthumous !== null;
 
         return Decree::query()
+            ->where('is_amendment', false)
             ->withCount('awardees')
             ->when($isFiltered, fn (Builder $builder): Builder => $builder->whereHas(
                 'awardees',

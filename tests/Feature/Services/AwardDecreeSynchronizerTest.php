@@ -39,7 +39,7 @@ it('stores the new decrees of the list together with their awardees', function (
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 1, 'awardees' => 174, 'skipped' => 0]);
+        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 0]);
 
     // A decree that several searches list is stored once.
     expect($requestedSearches)->toBe([
@@ -93,7 +93,7 @@ it('stores the decrees of every search', function () {
         });
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 2, 'awardees' => 179, 'skipped' => 0]);
+        ->toBe(['added' => 2, 'awardees' => 179, 'amendments' => 0, 'skipped' => 0]);
 
     expect(Decree::query()->pluck('number')->sort()->values()->all())->toBe(['264/2022', '875/2026']);
 
@@ -121,7 +121,7 @@ it('stores the decree that names the award it confers', function () {
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 1, 'awardees' => 1, 'skipped' => 0]);
+        ->toBe(['added' => 1, 'awardees' => 1, 'amendments' => 0, 'skipped' => 0]);
 
     $decree = Decree::query()->sole();
 
@@ -154,7 +154,7 @@ it('stores nothing when every decree of the list is stored already', function ()
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 0, 'awardees' => 0, 'skipped' => 0]);
+        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 0]);
 
     Http::assertNothingSent();
     Queue::assertNotPushed(InflectAwardeeNamesJob::class);
@@ -200,7 +200,7 @@ it('keeps importing the remaining decrees when one of them cannot be parsed', fu
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 1, 'awardees' => 174, 'skipped' => 1]);
+        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 1]);
 
     expect(Decree::query()->pluck('number')->all())->toBe(['875/2026']);
 });
@@ -229,7 +229,7 @@ it('removes the decree it has just stored when its awardees cannot be imported',
         ->andThrow(new DecreeParseException('Unable to parse decree awardees'));
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 0, 'awardees' => 0, 'skipped' => 1]);
+        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 1]);
 
     $this->assertDatabaseEmpty('decrees');
     $this->assertDatabaseEmpty('awardees');
@@ -242,4 +242,43 @@ it('removes the decree it has just stored when its awardees cannot be imported',
     Log::shouldHaveReceived('error')
         ->once()
         ->with(Mockery::type('string'), Mockery::type('array'));
+});
+
+it('stores the decree that amends other decrees with the links to its targets', function () {
+    Queue::fake([InflectAwardeeNamesJob::class]);
+    Storage::fake('local');
+    Http::preventStrayRequests();
+
+    $target = Decree::factory()->create([
+        'number' => '37/2016',
+        'date' => '2016-02-04',
+        'url' => 'https://www.president.gov.ua/documents/372016-00000',
+    ]);
+
+    Http::fake([decreeUrl('2882026-59033') => Http::response(decreeFixture('288_2026.html'), 200)]);
+
+    $this->mock(AwardDecreeListParser::class)
+        ->shouldReceive('getDecrees')
+        ->times(6)
+        ->andReturn([
+            [
+                'number' => '288/2026',
+                'url' => decreeUrl('2882026-59033'),
+            ],
+        ]);
+
+    expect(app(AwardDecreeSynchronizer::class)->sync())
+        ->toBe(['added' => 1, 'awardees' => 0, 'amendments' => 101, 'skipped' => 0]);
+
+    $decree = Decree::query()->where('number', '288/2026')->sole();
+
+    expect($decree->is_amendment)->toBeTrue()
+        ->and($decree->awardees()->count())->toBe(0)
+        ->and($decree->amendmentLinks()->count())->toBe(101)
+        ->and($decree->amendmentLinks()->whereNotNull('amended_decree_id')->count())->toBe(1)
+        ->and($decree->amendmentLinks()->where('amended_number', '37/2016')->sole()->amended_decree_id)
+        ->toBe($target->getKey());
+
+    $this->assertDatabaseCount('awardees', 0);
+    Queue::assertNotPushed(InflectAwardeeNamesJob::class);
 });

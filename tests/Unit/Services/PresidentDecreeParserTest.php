@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\DecreeAmendmentParser;
 use App\Contracts\DecreeAwardeeParser;
 use App\Contracts\DecreeHtmlFetcher;
 use App\Contracts\DecreeMetaParser;
@@ -304,7 +305,7 @@ it('throws an exception when the decree is not about state awards', function () 
 
     fakeDecreeHtml(str_replace(
         'Про відзначення державними нагородами України',
-        'Про внесення змін до деяких указів Президента України',
+        'Про призначення голови районного суду',
         decreeFixture('875_2026.html')
     ));
 
@@ -694,7 +695,7 @@ it('parses the awardee whose given name comes before the surname', function () {
     ]);
 });
 
-it('does not read a decree that amends an awarding decree as an awarding decree', function () {
+it('reads a decree that amends an awarding decree as an amendment', function () {
     $url = decreeUrl('10792026-62297');
 
     fakeDecreeHtml(str_replace(
@@ -703,8 +704,8 @@ it('does not read a decree that amends an awarding decree as an awarding decree'
         decreeFixture('1079_2026.html')
     ));
 
-    expect(fn () => app(DecreeMetaParser::class)->getDecreeNumber($url))
-        ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
+    expect(app(DecreeMetaParser::class)->isAmendmentDecree($url))->toBeTrue()
+        ->and(app(DecreeAwardeeParser::class)->getAwardees($url))->toBe([]);
 });
 
 it('parses the meta of the decree that approves a state prize', function () {
@@ -894,7 +895,7 @@ it('does not read the decree that confers a scholarship as a prize decree', func
         ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
 });
 
-it('does not read a decree that amends a prize decree as a prize decree', function () {
+it('reads a decree that amends a prize decree as an amendment', function () {
     $url = decreeUrl('11382026-62541');
 
     fakeDecreeHtml(str_replace(
@@ -903,8 +904,8 @@ it('does not read a decree that amends a prize decree as a prize decree', functi
         decreeFixture('1138_2026.html'),
     ));
 
-    expect(fn () => app(DecreeMetaParser::class)->getDecreeNumber($url))
-        ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
+    expect(app(DecreeMetaParser::class)->isAmendmentDecree($url))->toBeTrue()
+        ->and(app(DecreeAwardeeParser::class)->getAwardees($url))->toBe([]);
 });
 
 it('reads the rank the decree separates with a plain hyphen', function () {
@@ -996,4 +997,70 @@ it('reads the rank of an awardee behind a typographic hyphen as well', function 
         'award' => 'відзнакою Президента України «Хрест бойових заслуг»',
         'is_posthumous' => false,
     ]);
+});
+
+it('reads the decree that amends other decrees as an amendment', function () {
+    $url = decreeUrl('2882026-59033');
+
+    fakeDecreeHtml(decreeFixture('288_2026.html'));
+
+    $parser = app(DecreeMetaParser::class);
+
+    expect($parser->getDecreeNumber($url))->toBe('288/2026')
+        ->and($parser->getDecreeDate($url)->toDateString())->toBe('2026-03-30')
+        ->and($parser->isAmendmentDecree($url))->toBeTrue()
+        ->and($parser->isHeroDecree($url))->toBeFalse();
+});
+
+it('reads the targets the amending decree changes', function () {
+    $url = decreeUrl('2882026-59033');
+
+    fakeDecreeHtml(decreeFixture('288_2026.html'));
+
+    $targets = app(DecreeAmendmentParser::class)->getAmendedDecrees($url);
+
+    expect($targets)->toHaveCount(101)
+        ->and(array_sum(array_column($targets, 'positions_count')))->toBe(140)
+        ->and($targets[0])->toBe(['number' => '651/2014', 'date' => '2014-08-14', 'positions_count' => 1])
+        ->and(collect($targets)->firstWhere('number', '37/2016'))->toBe([
+            'number' => '37/2016',
+            'date' => '2016-02-04',
+            'positions_count' => 1,
+        ]);
+});
+
+it('never takes the citation of the procedures or the decree itself for a target', function () {
+    $url = decreeUrl('2882026-59033');
+
+    fakeDecreeHtml(decreeFixture('288_2026.html'));
+
+    $numbers = array_column(app(DecreeAmendmentParser::class)->getAmendedDecrees($url), 'number');
+
+    expect($numbers)->not->toContain('138/2003')
+        ->and($numbers)->not->toContain('288/2026');
+});
+
+it('awards nobody by the decree that only amends other decrees', function () {
+    $url = decreeUrl('2882026-59033');
+
+    fakeDecreeHtml(decreeFixture('288_2026.html'));
+
+    expect(app(DecreeAwardeeParser::class)->getAwardees($url))->toBe([]);
+});
+
+it('reads no targets of an awarding decree', function () {
+    $url = decreeUrl('8752026-61465');
+
+    fakeDecreeHtml(decreeFixture('875_2026.html'));
+
+    expect(app(DecreeAmendmentParser::class)->getAmendedDecrees($url))->toBe([]);
+});
+
+it('rejects an amending decree that names no target at all', function () {
+    $url = decreeUrl('2882026-59033');
+
+    fakeDecreeHtml(decreeFixtureWithout('288_2026.html', '/в Указі Президента України від/u', 'у документі від'));
+
+    expect(fn () => app(DecreeAmendmentParser::class)->getAmendedDecrees($url))
+        ->toThrow(DecreeParseException::class);
 });

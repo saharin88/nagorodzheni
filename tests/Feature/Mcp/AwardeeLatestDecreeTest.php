@@ -6,6 +6,7 @@ use App\Mcp\Tools\SearchAwardeesTool;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
+use App\Models\DecreeAmendment;
 
 beforeEach(function () {
     $this->order = Award::factory()->create(['name' => "орденом \u{00AB}За мужність\u{00BB} ІІІ ступеня"]);
@@ -129,4 +130,58 @@ it('lists all awardees of a decree page by page', function () {
         ->assertStructuredContentPath('page', 2)
         ->assertStructuredContentPath('last_page', 2)
         ->assertStructuredContentPath('total', 3);
+});
+
+it('never resolves an amending decree as the latest award decree', function () {
+    $latest = Decree::factory()->create(['number' => '1131/2026', 'date' => '2026-11-23']);
+    Awardee::factory()->create(['decree_id' => $latest->getKey()]);
+
+    Decree::factory()->create(['number' => '1200/2026', 'date' => '2026-12-01', 'is_amendment' => true]);
+
+    AwardeeServer::tool(ListDecreeAwardeesTool::class, ['decree_number' => 'latest'])
+        ->assertOk()
+        ->assertStructuredContentPath('decree.number', '1131/2026');
+});
+
+it('carries the note of the applied amendment with the decree', function () {
+    $decree = Decree::factory()->create(['number' => '79/2022', 'date' => '2022-02-28']);
+    Awardee::factory()->create(['decree_id' => $decree->getKey()]);
+    $amending = Decree::factory()->create(['number' => '288/2026', 'date' => '2026-03-30', 'is_amendment' => true]);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->applied()
+        ->create([
+            'amended_decree_id' => $decree->getKey(),
+            'amended_number' => '79/2022',
+            'amended_date' => '2022-02-28',
+            'positions_count' => 3,
+        ]);
+
+    AwardeeServer::tool(ListDecreeAwardeesTool::class, ['decree_number' => '79/2022'])
+        ->assertOk()
+        ->assertSee('Із змінами, внесеними згідно з Указом Президента України від 30.03.2026 № 288/2026')
+        ->assertStructuredContentPath('decree.is_amendment', false)
+        ->assertStructuredContentPath('decree.amended_by.0.number', '288/2026');
+});
+
+it('lists the targets of an amending decree in the payload', function () {
+    $amending = Decree::factory()->create(['number' => '288/2026', 'date' => '2026-03-30', 'is_amendment' => true]);
+    $target = Decree::factory()->create(['number' => '79/2022', 'date' => '2022-02-28']);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->create([
+            'amended_decree_id' => $target->getKey(),
+            'amended_number' => '79/2022',
+            'amended_date' => '2022-02-28',
+            'positions_count' => 3,
+        ]);
+
+    AwardeeServer::tool(ListDecreeAwardeesTool::class, ['decree_number' => '288/2026'])
+        ->assertOk()
+        ->assertStructuredContentPath('decree.is_amendment', true)
+        ->assertStructuredContentPath('decree.amends.0.number', '79/2022')
+        ->assertStructuredContentPath('decree.amends.0.positions_count', 3)
+        ->assertStructuredContentPath('decree.amends.0.applied', false);
 });

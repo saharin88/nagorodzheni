@@ -8,6 +8,7 @@ use App\Filament\User\Resources\Decrees\RelationManagers\AwardeesRelationManager
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
+use App\Models\DecreeAmendment;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 
@@ -192,4 +193,83 @@ it('does not transform the value when resolving route binding by an explicit non
 
     expect((new Decree)->resolveRouteBinding($decree->getKey(), 'id')?->is($decree))->toBeTrue()
         ->and((new Decree)->resolveRouteBinding('875-2026', 'id'))->toBeNull();
+});
+
+it('shows the amendment that reached the registry on the decree page', function () {
+    $decree = Decree::factory()->create(['number' => '79/2022', 'date' => '2022-02-28']);
+    $amending = Decree::factory()->create(['number' => '288/2026', 'date' => '2026-03-30', 'is_amendment' => true]);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->applied()
+        ->create([
+            'amended_decree_id' => $decree->getKey(),
+            'amended_number' => '79/2022',
+            'amended_date' => '2022-02-28',
+        ]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Із змінами, внесеними згідно з Указом Президента України від 30.03.2026 № 288/2026');
+});
+
+it('does not claim an amendment that has not reached the registry yet', function () {
+    $decree = Decree::factory()->create(['number' => '79/2022', 'date' => '2022-02-28']);
+    $amending = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->create([
+            'amended_decree_id' => $decree->getKey(),
+            'amended_number' => '79/2022',
+            'amended_date' => '2022-02-28',
+        ]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertDontSee('Із змінами, внесеними згідно з Указом');
+});
+
+it('keeps the amendment decree free of any public marker', function () {
+    $amending = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+    $target = Decree::factory()->create(['number' => '79/2022', 'date' => '2022-02-28']);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->create([
+            'amended_decree_id' => $target->getKey(),
+            'amended_number' => '79/2022',
+            'amended_date' => '2022-02-28',
+            'positions_count' => 5,
+        ]);
+
+    livewire(ListDecrees::class)
+        ->loadTable()
+        ->assertTableColumnDoesNotExist('is_amendment');
+
+    livewire(ViewDecree::class, ['record' => $amending->getRouteKey()])
+        ->assertOk()
+        ->assertDontSee('Цим указом внесено зміни')
+        ->assertDontSee('Позицій: 5');
+});
+
+it('keeps an amending decree out of the public decree list', function () {
+    $awarding = Decree::factory()->create(['number' => '875/2026']);
+    $amending = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+
+    livewire(ListDecrees::class)
+        ->loadTable()
+        ->assertCanSeeTableRecords([$awarding])
+        ->assertCanNotSeeTableRecords([$amending]);
+});
+
+it('leaves the years that carry only amending decrees out of the filter', function () {
+    $awarding = Decree::factory()->create(['number' => '875/2026', 'date' => '2026-09-04']);
+    $amending = Decree::factory()->create(['number' => '288/2026', 'date' => '2026-03-30', 'is_amendment' => true]);
+
+    livewire(ListDecrees::class)
+        ->loadTable()
+        ->filterTable('decree_year', '2026')
+        ->assertCanSeeTableRecords([$awarding])
+        ->assertCanNotSeeTableRecords([$amending]);
 });

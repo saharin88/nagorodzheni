@@ -6,6 +6,7 @@ use App\Contracts\AwardeeSearch;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
+use App\Models\DecreeAmendment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -115,6 +116,8 @@ class ListDecreeAwardeesTool extends AwardeeTool
 
         $isFiltered = $matchedAwards !== [] || $isPosthumous !== null;
 
+        $decree->loadMissing(['amendmentReferences.amendingDecree', 'amendmentLinks.amendedDecree']);
+
         $paginator = $this->awardees->paginateByDecree(
             $decree,
             $awardIds,
@@ -147,6 +150,10 @@ class ListDecreeAwardeesTool extends AwardeeTool
                 'date' => $decree->date->toDateString(),
                 'url' => $decree->url,
                 'is_hero' => $decree->is_hero,
+                'is_amendment' => $decree->is_amendment,
+                'amendment_note' => $decree->amendment_note,
+                'amended_by' => $this->amendedBy($decree),
+                'amends' => $this->amends($decree),
                 'total_awardees' => $decreeTotal,
                 'resolved_as_latest' => $isLatest,
             ],
@@ -206,6 +213,14 @@ class ListDecreeAwardeesTool extends AwardeeTool
             $metaLines[] = 'Указ про присвоєння звання Героя України.';
         }
 
+        if ($decree->is_amendment) {
+            $metaLines[] = 'Указ лише вносить зміни до інших указів і не нагороджує нікого.';
+        }
+
+        if ($decree->amendment_note !== null) {
+            $metaLines[] = $decree->amendment_note;
+        }
+
         $metaLines[] = "Джерело: {$decree->url}";
 
         $text .= "\n\n".implode("\n", $metaLines);
@@ -216,6 +231,54 @@ class ListDecreeAwardeesTool extends AwardeeTool
 
         return Response::make(Response::text($text))
             ->withStructuredContent($structured);
+    }
+
+    /**
+     * Describe the decrees that amended the given decree.
+     *
+     * The note of an amended decree is generated from these links, so the payload
+     * carries them ready to show instead of making the client compose the sentence.
+     *
+     * @return list<array{number: string, date: string, url: string}>
+     */
+    private function amendedBy(Decree $decree): array
+    {
+        return array_values(
+            $decree->amendmentReferences
+                ->filter(fn (DecreeAmendment $link): bool => $link->isApplied())
+                ->sortBy(fn (DecreeAmendment $link): string => sprintf(
+                    '%s-%010d',
+                    $link->amendingDecree->date->toDateString(),
+                    $link->amendingDecree->getKey(),
+                ))
+                ->map(fn (DecreeAmendment $link): array => [
+                    'number' => $link->amendingDecree->number,
+                    'date' => $link->amendingDecree->date->toDateString(),
+                    'url' => $link->amendingDecree->url,
+                ])
+                ->all(),
+        );
+    }
+
+    /**
+     * Describe the decrees an amending decree changes.
+     *
+     * @return list<array{number: string, date: string, positions_count: int, applied: bool, url: string|null}>
+     */
+    private function amends(Decree $decree): array
+    {
+        return array_values(
+            $decree->amendmentLinks
+                ->sortBy(fn (DecreeAmendment $link): string => $link->amended_date->toDateString().'-'.$link->amended_number)
+                ->map(fn (DecreeAmendment $link): array => [
+                    'number' => $link->amended_number,
+                    'date' => $link->amended_date->toDateString(),
+                    'positions_count' => $link->positions_count,
+                    'applied' => $link->isApplied(),
+                    'url' => $link->amendedDecree?->url,
+                ])
+                ->all(),
+        );
     }
 
     /**
@@ -280,6 +343,30 @@ class ListDecreeAwardeesTool extends AwardeeTool
                     ->required(),
                 'is_hero' => $schema->boolean()
                     ->description('Whether the decree confers the Hero of Ukraine title.')
+                    ->required(),
+                'is_amendment' => $schema->boolean()
+                    ->description('Whether the decree only amends other decrees and awards nobody.')
+                    ->required(),
+                'amendment_note' => $schema->string()
+                    ->description('Ready-to-show note naming the decrees that amended this one. Null when nothing amended it.')
+                    ->nullable(),
+                'amended_by' => $schema->array()
+                    ->description('The decrees that amended this one, oldest first.')
+                    ->items($schema->object([
+                        'number' => $schema->string()->required(),
+                        'date' => $schema->string()->description('Date of the amending decree in the YYYY-MM-DD format.')->required(),
+                        'url' => $schema->string()->required(),
+                    ]))
+                    ->required(),
+                'amends' => $schema->array()
+                    ->description('For an amending decree: the decrees it changes, with the number of the positions it rewrites. Empty for an awarding decree.')
+                    ->items($schema->object([
+                        'number' => $schema->string()->required(),
+                        'date' => $schema->string()->description('Date of the amended decree in the YYYY-MM-DD format.')->required(),
+                        'positions_count' => $schema->integer()->required(),
+                        'applied' => $schema->boolean()->required(),
+                        'url' => $schema->string()->nullable(),
+                    ]))
                     ->required(),
                 'total_awardees' => $schema->integer()
                     ->description('Total number of awardees in the decree, before any filter.')

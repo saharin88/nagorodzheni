@@ -1,11 +1,13 @@
 <?php
 
 use App\Contracts\AwardDecreeSynchronizer;
+use App\Contracts\DecreeAmendmentImporter as DecreeAmendmentImporterContract;
 use App\Contracts\DecreeMetaParser;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
 use App\Models\Awardee;
 use App\Models\Decree;
+use App\Models\DecreeAmendment;
 use App\Models\User;
 use App\Services\DecreeAwardeeImporter;
 use Carbon\CarbonImmutable;
@@ -100,6 +102,11 @@ it('creates a decree from the form', function () {
         ->with($url)
         ->andReturn(false);
 
+    $decreeMetaParser->shouldReceive('isAmendmentDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(false);
+
     $this->app->instance(DecreeMetaParser::class, $decreeMetaParser);
 
     livewire(ListDecrees::class)
@@ -133,6 +140,11 @@ it('marks a manually created hero decree', function () {
         ->once()
         ->with($url)
         ->andReturn(true);
+
+    $decreeMetaParser->shouldReceive('isAmendmentDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(false);
 
     $this->app->instance(DecreeMetaParser::class, $decreeMetaParser);
 
@@ -262,6 +274,7 @@ it('runs decree synchronization from the header action', function () {
         ->andReturn([
             'added' => 2,
             'awardees' => 174,
+            'amendments' => 0,
             'skipped' => 0,
         ]);
 
@@ -271,9 +284,10 @@ it('runs decree synchronization from the header action', function () {
             Notification::make()
                 ->success()
                 ->title(__('Synchronization completed'))
-                ->body(__('New decrees: :added, Imported awardees: :awardees, Skipped decrees: :skipped', [
+                ->body(__('New decrees: :added, Imported awardees: :awardees, Linked amendments: :amendments, Skipped decrees: :skipped', [
                     'added' => 2,
                     'awardees' => 174,
+                    'amendments' => 0,
                     'skipped' => 0,
                 ])),
         );
@@ -356,3 +370,190 @@ function starIconPath(): string
 
     return $matches[1];
 }
+
+/**
+ * Get the SVG path of the pencil icon the decrees table marks the amending decrees with.
+ */
+function pencilIconPath(): string
+{
+    $pencilIcon = svg(Heroicon::OutlinedPencilSquare->getIconForSize(IconSize::Small))->toHtml();
+
+    preg_match('/\sd="([^"]+)"/', $pencilIcon, $matches);
+
+    expect($matches)->toHaveKey(1);
+
+    return $matches[1];
+}
+
+it('filters the decrees that amend other decrees', function () {
+    $amendment = Decree::factory()->create(['is_amendment' => true]);
+    $awarding = Decree::factory()->create(['is_amendment' => false]);
+
+    livewire(ListDecrees::class)
+        ->filterTable('is_amendment', true)
+        ->assertCanSeeTableRecords([$amendment])
+        ->assertCanNotSeeTableRecords([$awarding]);
+});
+
+it('offers the amendments action for an amendment decree only', function () {
+    $amendment = Decree::factory()->create(['is_amendment' => true]);
+    $awarding = Decree::factory()->create();
+
+    livewire(ListDecrees::class)
+        ->assertActionExists(TestAction::make('amendments')->table($amendment))
+        ->assertActionHidden(TestAction::make('amendments')->table($awarding));
+});
+
+it('hides the awardee import for an amendment decree', function () {
+    $amendment = Decree::factory()->create(['is_amendment' => true]);
+
+    livewire(ListDecrees::class)
+        ->assertActionHidden(TestAction::make('importAwardees')->table($amendment));
+});
+
+it('hides the awardee import for a decree whose amendments are applied', function () {
+    $amended = Decree::factory()->create();
+    $amending = Decree::factory()->create(['is_amendment' => true]);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->applied()
+        ->create([
+            'amended_decree_id' => $amended->getKey(),
+            'amended_number' => $amended->number,
+            'amended_date' => $amended->date->toDateString(),
+        ]);
+
+    livewire(ListDecrees::class)
+        ->assertActionHidden(TestAction::make('importAwardees')->table($amended))
+        ->assertActionExists(TestAction::make('toggleAmendmentsApplied')->table($amended));
+});
+
+it('marks the amendments of the decree as applied and builds the note', function () {
+    $amended = Decree::factory()->create();
+    $amending = Decree::factory()->create(['number' => '288/2026', 'date' => '2026-03-30', 'is_amendment' => true]);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->create([
+            'amended_decree_id' => $amended->getKey(),
+            'amended_number' => $amended->number,
+            'amended_date' => $amended->date->toDateString(),
+        ]);
+
+    expect($amended->fresh()?->amendment_note)->toBeNull();
+
+    livewire(ListDecrees::class)
+        ->callAction(TestAction::make('toggleAmendmentsApplied')->table($amended))
+        ->assertNotified('Зміни позначено як застосовані');
+
+    expect($amended->amendmentReferences()->sole()->applied_at)->not->toBeNull()
+        ->and($amended->fresh()?->amendment_note)->toContain('№ 288/2026');
+});
+
+it('links the amendments of a manually created amending decree', function () {
+    $url = 'https://www.president.gov.ua/documents/2882026-59033';
+
+    $decreeMetaParser = Mockery::mock(DecreeMetaParser::class);
+    $decreeMetaParser->shouldReceive('getDecreeNumber')
+        ->once()
+        ->with($url)
+        ->andReturn('288/2026');
+    $decreeMetaParser->shouldReceive('getDecreeDate')
+        ->once()
+        ->with($url)
+        ->andReturn(CarbonImmutable::parse('2026-03-30'));
+    $decreeMetaParser->shouldReceive('isHeroDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(false);
+    $decreeMetaParser->shouldReceive('isAmendmentDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(true);
+
+    $this->app->instance(DecreeMetaParser::class, $decreeMetaParser);
+
+    $this->mock(DecreeAmendmentImporterContract::class)
+        ->shouldReceive('import')
+        ->once()
+        ->andReturn(101);
+
+    livewire(ListDecrees::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.url', $url)
+        ->goToNextWizardStep()
+        ->callMountedAction()
+        ->assertHasNoFormErrors()
+        ->assertNotified('Зміни пов\'язано');
+
+    expect(Decree::query()->where('number', '288/2026')->sole()->is_amendment)->toBeTrue();
+});
+it('lists the targets of the amendment in the action modal', function () {
+    $amending = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+    $target = Decree::factory()->create(['number' => '79/2022', 'date' => '2022-02-28']);
+
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->create([
+            'amended_decree_id' => $target->getKey(),
+            'amended_number' => '79/2022',
+            'amended_date' => '2022-02-28',
+            'positions_count' => 3,
+        ]);
+
+    $html = view('filament.tables.columns.decree-amendments', ['decree' => $amending])->render();
+    expect($html)->toContain('79/2022')
+        ->toContain('Позицій: 3')
+        ->toContain('Очікує');
+});
+it('links the amended decree to the decree list filtered by its number', function () {
+    $amending = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+    $target = Decree::factory()->create(['number' => '79/2022', 'date' => '2022-02-28']);
+    DecreeAmendment::factory()
+        ->for($amending, 'amendingDecree')
+        ->create([
+            'amended_decree_id' => $target->getKey(),
+            'amended_number' => '79/2022',
+            'amended_date' => '2022-02-28',
+        ]);
+    $html = urldecode(view('filament.tables.columns.decree-amendments', ['decree' => $amending])->render());
+    expect($html)
+        ->toContain('/admin/decrees?search=79/2022')
+        ->not->toContain('/admin/awardees');
+});
+
+it('marks an amending decree in the awardees column instead of a count', function () {
+    $amendment = Decree::factory()->create(['is_amendment' => true]);
+    $awarding = Decree::factory()->create();
+    Awardee::factory()->for($awarding, 'decree')->create();
+
+    livewire(ListDecrees::class)
+        ->assertTableColumnDoesNotExist('is_amendment')
+        ->assertTableColumnFormattedStateSet('awardees_count', '—', $amendment)
+        ->assertTableColumnFormattedStateSet('awardees_count', '1', $awarding);
+});
+
+it('labels the amendment filter as the decrees with amendments', function () {
+    livewire(ListDecrees::class)
+        ->filterTable('is_amendment', true)
+        ->assertSee('Укази зі змінами');
+});
+
+it('marks an amending decree with a pencil next to the number', function () {
+    $amendment = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+    $awarding = Decree::factory()->create(['number' => '875/2026']);
+
+    $tableHtml = livewire(ListDecrees::class)->html();
+
+    expect(decreeNumberCellHtml($tableHtml, $amendment))->toContain(pencilIconPath())
+        ->and(decreeNumberCellHtml($tableHtml, $awarding))->not->toContain(pencilIconPath());
+});
+
+it('marks a hero decree with a star and not with a pencil', function () {
+    $heroDecree = Decree::factory()->create(['number' => '264/2022', 'is_hero' => true]);
+
+    expect(decreeNumberCellHtml(livewire(ListDecrees::class)->html(), $heroDecree))
+        ->toContain(starIconPath())
+        ->not->toContain(pencilIconPath());
+});

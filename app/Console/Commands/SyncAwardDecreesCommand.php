@@ -22,6 +22,7 @@ class SyncAwardDecreesCommand extends Command
 
         $this->info(__('New decrees added: :count', ['count' => $result['added']]));
         $this->info(__('Imported awardees: :count', ['count' => $result['awardees']]));
+        $this->info(__('Linked amendments: :count', ['count' => $result['amendments']]));
 
         if ($result['skipped'] > 0) {
             $this->error(__('Decrees skipped because of errors: :total', ['total' => $result['skipped']]));

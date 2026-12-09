@@ -24,6 +24,7 @@ class DecreesTable
     {
         return $table
             ->lazyLoaded()
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('is_amendment', false))
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
             ->recordUrl(fn (Decree $record): string => DecreeResource::getUrl('view', ['record' => $record]))
@@ -74,6 +75,7 @@ class DecreesTable
                 SelectFilter::make('decree_year')
                     ->label(__('Year'))
                     ->options(fn (): array => Decree::query()
+                        ->where('is_amendment', false)
                         ->whereNotNull('date')
                         ->selectRaw(match (DB::connection()->getDriverName()) {
                             'sqlite' => "strftime('%Y', date) as year",

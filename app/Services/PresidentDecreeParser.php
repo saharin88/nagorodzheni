@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\DecreeAmendmentParser;
 use App\Contracts\DecreeAwardeeParser;
 use App\Contracts\DecreeHtmlFetcher;
 use App\Contracts\DecreeMetaParser;
@@ -12,7 +13,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Str;
 
-class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
+class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParser, DecreeMetaParser
 {
     private const array UKRAINIAN_MONTHS = [
         'січня' => 1, 'лютого' => 2, 'березня' => 3, 'квітня' => 4,
@@ -172,6 +173,36 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     private const string AWARDING_DESCRIPTION_PATTERN = '/^[^\p{L}]*ПРО НАГОРОДЖЕННЯ(?!\p{L})/u';
 
     /**
+     * The description of a decree that amends other decrees, as in "Про внесення змін
+     * до деяких указів Президента України".
+     *
+     * Such a decree awards nobody: it rewrites the positions of the awarding decrees
+     * that were published earlier. The marker has to open the description for the same
+     * reason it opens it in the awarding decrees, and the leading non-letter run keeps
+     * a zero-width space or a byte order mark from hiding it.
+     */
+    private const string AMENDMENT_DESCRIPTION_PATTERN = '/^[^\p{L}]*ПРО ВНЕСЕННЯ ЗМІН/u';
+
+    /**
+     * The paragraph that names the decree an amending decree changes, as in
+     * "в Указі Президента України від 14 серпня 2014 року № 651/2014".
+     *
+     * The preposition and the word "Указі" are required: the preamble of the amending
+     * decree cites the procedure it follows ("затвердженого Указом Президента України
+     * від 19 лютого 2003 року № 138/2003"), and that citation names no target.
+     */
+    private const string AMENDED_DECREE_PATTERN = '/в Указі Президента України від\s+(?<date>\d{1,2}\s+[а-яіїєґ]+\s+\d{4}\s+року)\s+№\s*(?<number>\d+\/\d{4})/ui';
+
+    /**
+     * The entry that rewrites a position of a target decree, as in
+     * "позицію «МАКАРА Василя Євгеновича» викласти в такій редакції".
+     *
+     * The entry belongs to the decree the paragraph above names, so counting the
+     * entries tells how many positions the amending decree rewrites in that decree.
+     */
+    private const string AMENDED_POSITION_PATTERN = '/позицію\s*[«“„"]/u';
+
+    /**
      * The paragraph that opens the list of honorary titles rather than naming one,
      * as in "Присвоїти почесні звання:", or names the single title of the decree
      * in the same sentence, as in `Присвоїти почесне звання “Заслужений юрист
@@ -282,6 +313,9 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     /** @var array<string, string> */
     private array $descriptionCache = [];
 
+    /** @var array<string, list<array{number: string, date: string, positions_count: int}>> */
+    private array $amendedDecreesCache = [];
+
     public function __construct(
         private readonly DecreeHtmlFetcher $htmlFetcher
     ) {}
@@ -302,6 +336,24 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
 
         return str_contains($haystack, self::HERO_OF_UKRAINE_DESCRIPTION_MARKER)
             && preg_match(self::HERO_OF_UKRAINE_CONFERRAL_PATTERN, $haystack) === 1;
+    }
+
+    public function isAmendmentDecree(string $decreeUrl): bool
+    {
+        return $this->isAmendmentDescription($this->getDescriptionHaystack($decreeUrl));
+    }
+
+    /**
+     * Read the decrees the given amending decree changes.
+     *
+     * @return list<array{number: string, date: string, positions_count: int}>
+     */
+    public function getAmendedDecrees(string $decreeUrl): array
+    {
+        return $this->amendedDecreesCache[$decreeUrl] ??= $this->parseAmendedDecrees(
+            $this->htmlFetcher->fetchHtml($decreeUrl),
+            $decreeUrl,
+        );
     }
 
     private function getDescriptionHaystack(string $decreeUrl): string
@@ -339,7 +391,7 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     private function parseMeta(string $html, string $decreeUrl): array
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
-        $this->assertAwardDecree($document, $decreeUrl);
+        $this->assertSupportedDecree($this->buildDescriptionHaystack($document), $decreeUrl);
 
         return [
             'number' => $this->parseDecreeNumber($document, $decreeUrl),
@@ -347,9 +399,11 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
         ];
     }
 
-    private function assertAwardDecree(HTMLDocument $document, string $decreeUrl): void
+    private function assertSupportedDecree(string $haystack, string $decreeUrl): void
     {
-        $haystack = $this->buildDescriptionHaystack($document);
+        if ($this->isAmendmentDescription($haystack)) {
+            return;
+        }
 
         if (
             ! str_contains($haystack, self::STATE_AWARDS_DESCRIPTION_MARKER)
@@ -455,7 +509,14 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     private function parseAwardees(string $html, string $decreeUrl): array
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
-        $this->assertAwardDecree($document, $decreeUrl);
+        $haystack = $this->buildDescriptionHaystack($document);
+        $this->assertSupportedDecree($haystack, $decreeUrl);
+
+        // An amending decree quotes the positions it rewrites, and a quoted position may
+        // open with the awarding verb, so it must never pass for a decree that awards.
+        if ($this->isAmendmentDescription($haystack)) {
+            return [];
+        }
 
         $articleBody = $document->querySelector('div[itemprop="articleBody"]');
 
@@ -1103,6 +1164,68 @@ class PresidentDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
         }
 
         return $this->normalizeAwardQuotes($awardName);
+    }
+
+    /**
+     * Read the targets of an amending decree out of the paragraphs of its body.
+     *
+     * The decree names the target in the paragraph that opens the next clause, as in
+     * "в Указі Президента України від 14 серпня 2014 року № 651/2014 «Про
+     * відзначення державними нагородами України»", and the entries that rewrite the
+     * positions of that target follow it, so the entries are counted until the next
+     * target opens.
+     *
+     * @return list<array{number: string, date: string, positions_count: int}>
+     */
+    private function parseAmendedDecrees(string $html, string $decreeUrl): array
+    {
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+
+        if (! $this->isAmendmentDescription($this->buildDescriptionHaystack($document))) {
+            return [];
+        }
+
+        $articleBody = $document->querySelector('div[itemprop="articleBody"]');
+
+        if ($articleBody === null) {
+            throw new DecreeParseException(__('Unable to parse the amended decrees [:url].', ['url' => $decreeUrl]));
+        }
+
+        /** @var array<string, array{number: string, date: string, positions_count: int}> $targets */
+        $targets = [];
+        $currentNumber = null;
+
+        foreach ($this->readBlocks($articleBody) as $text) {
+            $positions = preg_match_all(self::AMENDED_POSITION_PATTERN, $text);
+
+            if (preg_match(self::AMENDED_DECREE_PATTERN, $text, $matches) === 1) {
+                $currentNumber = $matches['number'];
+
+                $targets[$currentNumber] ??= [
+                    'number' => $currentNumber,
+                    'date' => $this->resolveUkrainianDate($matches['date'], $decreeUrl)->toDateString(),
+                    'positions_count' => 0,
+                ];
+            }
+
+            if ($currentNumber !== null) {
+                $targets[$currentNumber]['positions_count'] += $positions === false ? 0 : $positions;
+            }
+        }
+
+        if ($targets === []) {
+            throw new DecreeParseException(__('Unable to parse the amended decrees [:url].', ['url' => $decreeUrl]));
+        }
+
+        return array_values($targets);
+    }
+
+    /**
+     * Tell whether the description of the decree names an amendment of other decrees.
+     */
+    private function isAmendmentDescription(string $haystack): bool
+    {
+        return preg_match(self::AMENDMENT_DESCRIPTION_PATTERN, $haystack) === 1;
     }
 
     private function normalizeAwardQuotes(string $awardName): string

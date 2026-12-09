@@ -8,12 +8,13 @@ it('reports the decrees and the awardees it has imported', function () {
     $this->mock(AwardDecreeSynchronizer::class)
         ->shouldReceive('sync')
         ->once()
-        ->andReturn(['added' => 2, 'awardees' => 5, 'skipped' => 0]);
+        ->andReturn(['added' => 2, 'awardees' => 5, 'amendments' => 0, 'skipped' => 0]);
 
     $this->artisan('decrees:sync')
         ->expectsOutput(__('Looking for the new decrees about state awards...'))
         ->expectsOutput(__('New decrees added: :count', ['count' => 2]))
         ->expectsOutput(__('Imported awardees: :count', ['count' => 5]))
+        ->expectsOutput(__('Linked amendments: :count', ['count' => 0]))
         ->assertSuccessful();
 });
 
@@ -21,7 +22,7 @@ it('reports the decrees it has skipped because of errors', function () {
     $this->mock(AwardDecreeSynchronizer::class)
         ->shouldReceive('sync')
         ->once()
-        ->andReturn(['added' => 0, 'awardees' => 0, 'skipped' => 3]);
+        ->andReturn(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 3]);
 
     $this->artisan('decrees:sync')
         ->expectsOutput(__('Looking for the new decrees about state awards...'))

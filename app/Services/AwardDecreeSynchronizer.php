@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Contracts\AwardDecreeListParser;
 use App\Contracts\AwardDecreeSynchronizer as AwardDecreeSynchronizerContract;
+use App\Contracts\DecreeAmendmentImporter as DecreeAmendmentImporterContract;
 use App\Contracts\DecreeMetaParser;
 use App\Exceptions\DecreeParseException;
 use App\Models\Decree;
@@ -16,10 +17,11 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
         private readonly AwardDecreeListParser $listParser,
         private readonly DecreeMetaParser $metaParser,
         private readonly DecreeAwardeeImporter $awardeeImporter,
+        private readonly DecreeAmendmentImporterContract $amendmentImporter,
     ) {}
 
     /**
-     * @return array{added: int, awardees: int, skipped: int}
+     * @return array{added: int, awardees: int, amendments: int, skipped: int}
      *
      * @throws DecreeParseException when the decree list cannot be read
      */
@@ -34,6 +36,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
 
         $added = 0;
         $awardees = 0;
+        $amendments = 0;
         $skipped = 0;
 
         foreach ($decrees as $decree) {
@@ -42,7 +45,10 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
             }
 
             try {
-                $awardees += $this->importDecree($decree['url']);
+                $result = $this->importDecree($decree['url']);
+
+                $awardees += $result['awardees'];
+                $amendments += $result['amendments'];
                 $added++;
             } catch (Throwable $exception) {
                 $skipped++;
@@ -58,19 +64,23 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
         return [
             'added' => $added,
             'awardees' => $awardees,
+            'amendments' => $amendments,
             'skipped' => $skipped,
         ];
     }
 
     /**
-     * Store the decree the page belongs to and import the awardees it mentions.
+     * Store the decree the page belongs to and import what it carries.
      *
-     * A decree whose awardees cannot be imported is removed again, so that the next
-     * run retries it instead of leaving a decree without awardees behind.
+     * An awarding decree carries its awardees, while an amending decree carries the
+     * links to the decrees it changes and awards nobody of its own.
      *
-     * @return int the number of the imported awardees
+     * A decree whose data cannot be imported is removed again, so that the next run
+     * retries it instead of leaving an empty decree behind.
+     *
+     * @return array{awardees: int, amendments: int}
      */
-    private function importDecree(string $decreeUrl): int
+    private function importDecree(string $decreeUrl): array
     {
         $decree = Decree::query()->firstOrCreate([
             'number' => $this->metaParser->getDecreeNumber($decreeUrl),
@@ -78,10 +88,15 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
             'date' => $this->metaParser->getDecreeDate($decreeUrl),
             'url' => $decreeUrl,
             'is_hero' => $this->metaParser->isHeroDecree($decreeUrl),
+            'is_amendment' => $this->metaParser->isAmendmentDecree($decreeUrl),
         ]);
 
         try {
-            return $this->awardeeImporter->import($decree);
+            if ($decree->is_amendment) {
+                return ['awardees' => 0, 'amendments' => $this->amendmentImporter->import($decree)];
+            }
+
+            return ['awardees' => $this->awardeeImporter->import($decree), 'amendments' => 0];
         } catch (Throwable $exception) {
             if ($decree->wasRecentlyCreated) {
                 $decree->delete();
