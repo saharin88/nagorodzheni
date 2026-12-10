@@ -3,7 +3,7 @@
     $award = $getRecord();
 
     $pdfUrl = $award?->legislationPdfUrl();
-    $officialUrl = filled($award?->legislation_url) ? $award->legislation_url : null;
+    $officialUrl = \Illuminate\Support\Str::sanitizeUrl($award?->legislation_url);
 
     $hasPdf = filled($pdfUrl);
     $hasOfficialUrl = filled($officialUrl);

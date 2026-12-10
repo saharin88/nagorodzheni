@@ -56,7 +56,6 @@ class AwardForm
                         'image/jpeg',
                         'image/png',
                         'image/webp',
-                        'image/svg+xml',
                     ])
                     ->maxSize(1024)
                     ->imagePreviewHeight('160')

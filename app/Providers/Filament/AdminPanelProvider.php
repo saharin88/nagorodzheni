@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\AdminPanelAvailability;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -17,8 +18,27 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
+/**
+ * The maintenance panel of the registry.
+ *
+ * The panel edits the registry, so it is served where the registry is edited and is not
+ * deployed to production, where only the public "user" panel runs. The provider stays
+ * registered, but it declines to hand the panel to Filament when the installation does
+ * not have it: Filament builds the routes of a panel only for the panels it knows, so a
+ * skipped registration leaves no admin route and no admin Livewire endpoint behind, and
+ * "/admin" answers 404 like any other unknown address.
+ */
 class AdminPanelProvider extends PanelProvider
 {
+    public function register(): void
+    {
+        if (! AdminPanelAvailability::isEnabled()) {
+            return;
+        }
+
+        parent::register();
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
