@@ -28,6 +28,10 @@ class SyncAwardDecreesCommand extends Command
             $this->error(__('Decrees skipped because of errors: :total', ['total' => $result['skipped']]));
         }
 
+        if ($result['failedSearches'] > 0) {
+            $this->error(__('Failed decree searches: :count', ['count' => $result['failedSearches']]));
+        }
+
         return self::SUCCESS;
     }
 }

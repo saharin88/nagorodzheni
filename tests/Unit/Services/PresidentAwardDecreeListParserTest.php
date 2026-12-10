@@ -107,6 +107,26 @@ it('rejects the page that carries no list of the results', function () {
         ->toThrow(DecreeParseException::class, __('Unable to parse the decree list [:url].', ['url' => $listUrl]));
 });
 
+it('returns nothing when the results container lists no document', function () {
+    $listUrl = 'https://www.president.gov.ua/documents/decrees';
+
+    fakeDecreeListHtml(<<<'HTML'
+        <!DOCTYPE html>
+        <html lang="ua">
+            <body>
+                <div class="search_result_body">
+                    <div class="tabs_container">
+                        <div id="res" class="tab_pane act">Наразі документи відсутні</div>
+                    </div>
+                    <div class="pagination"></div>
+                </div>
+            </body>
+        </html>
+        HTML);
+
+    expect(app(AwardDecreeListParser::class)->getDecrees($listUrl))->toBe([]);
+});
+
 it('reads every page of the search that spreads its decrees over several pages', function () {
     $listUrl = 'https://www.president.gov.ua/documents/decrees?s-text=%D0%BF%D1%80%D0%B8%D1%81%D1%83%D0%B4%D0%B6%D0%B5%D0%BD%D0%BD%D1%8F';
 
