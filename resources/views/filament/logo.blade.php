@@ -9,7 +9,7 @@
             {{ config('app.name') }}
         </span>
         <span class="text-[10px] text-gray-500 dark:text-gray-400 truncate">
-            {{ __('з 20.05.2019') }}
+            {{ __('Data from published decrees since :date', ['date' => config('app.archive_start_date', '20.05.2019')]) }}
         </span>
     </div>
 </div>

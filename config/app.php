@@ -123,4 +123,5 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'archive_start_date' => env('APP_ARCHIVE_START_DATE', '20.05.2019'),
 ];
