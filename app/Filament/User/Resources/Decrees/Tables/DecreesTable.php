@@ -18,6 +18,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class DecreesTable
 {
@@ -119,7 +120,7 @@ class DecreesTable
                 ActionGroup::make([
                     Action::make('president')
                         ->label(__('Decree on the President of Ukraine website'))
-                        ->url(fn ($record) => $record->url, shouldOpenInNewTab: true)
+                        ->url(fn ($record) => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)
                         ->visible(fn ($record) => filled($record->url)),
 
                     Action::make('rada')

@@ -3,7 +3,10 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Filament\AdminPanelAvailability;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,7 +27,7 @@ use Illuminate\Support\Str;
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -40,6 +43,25 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Tell whether the account may open a panel.
+     *
+     * The admin panel is the registry maintenance tool and exists only on the
+     * installation that edits the registry, so the answer repeats AdminPanelAvailability
+     * instead of describing a permission of the account: a production deployment denies
+     * every account, and the public "user" panel, which registers no authentication, is
+     * answered "no" as well.
+     *
+     * The check is the second lock, not the first one: a production installation has no
+     * admin routes at all, and this one still refuses access when a route cache built on
+     * a development machine is deployed by mistake, including on the login form, which
+     * Filament submits through this method before completing a sign-in.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $panel->getId() === 'admin' && AdminPanelAvailability::isEnabled();
     }
 
     /**

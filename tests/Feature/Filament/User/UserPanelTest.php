@@ -1,15 +1,13 @@
 <?php
 
-use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awardees\Pages\ListAwardees;
-use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Awards\Pages\ListAwards;
-use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Filament\User\Resources\Decrees\Pages\ListDecrees;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Route as IlluminateRoute;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -69,18 +67,27 @@ it('registers no login, registration, password reset, email verification or prof
     expect($authRoutes->all())->toBe([]);
 });
 
-it('forbids every mutating ability on the user resources while allowing read access', function () {
-    $award = Award::factory()->create();
-    $awardee = Awardee::factory()->create();
-    $decree = Decree::factory()->create();
-
-    $resources = [
-        [AwardResource::class, $award],
-        [AwardeeResource::class, $awardee],
-        [DecreeResource::class, $decree],
+it('serves every resource registered in the public panel read-only', function () {
+    $records = [
+        Award::class => Award::factory()->create(),
+        Awardee::class => Awardee::factory()->create(),
+        Decree::class => Decree::factory()->create(),
     ];
 
-    foreach ($resources as [$resource, $record]) {
+    $resources = Filament::getPanel('user')->getResources();
+
+    expect($resources)->not->toBeEmpty();
+
+    foreach ($resources as $resource) {
+        $model = $resource::getModel();
+        $modelClass = $model instanceof Model ? $model::class : $model;
+
+        // A resource that is not listed above would be checked against no record at all,
+        // so the test fails instead of silently skipping it: add its factory here.
+        expect($records)->toHaveKey($modelClass);
+
+        $record = $records[$modelClass];
+
         expect($resource::canCreate())->toBeFalse()
             ->and($resource::canEdit($record))->toBeFalse()
             ->and($resource::canDelete($record))->toBeFalse()
