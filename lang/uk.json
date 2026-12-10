@@ -149,6 +149,8 @@
     "The award page address. Generated from the name when left empty; change it only when the old link may be dropped.": "Адреса сторінки нагороди. Генерується з назви, якщо залишити поле порожнім; змінюйте, лише якщо старим посиланням можна знехтувати.",
     "No image": "Зображення відсутнє",
     "Regulatory framework": "Нормативно-правовий акт",
+    "Statute": "Статут",
+    "Regulations": "Положення",
     "Award legislation PDF": "PDF-документ (локальний файл)",
     "Award legislation URL": "Посилання на офіційне джерело (ВРУ тощо)",
     "Upload the legislative basis of the award as a single PDF file of up to 10 MB. The file is published on the public disk.": "Завантажте законодавчу підставу нагороди одним PDF-файлом до 10 МБ. Файл публікується на публічному диску.",

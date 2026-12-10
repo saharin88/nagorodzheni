@@ -124,6 +124,16 @@ class Award extends Model
     }
 
     /**
+     * Tell whether the award is an order (орден).
+     *
+     * Orders are identified by the "орденом" prefix in their names.
+     */
+    public function isOrder(): bool
+    {
+        return str_starts_with(strtolower($this->name), 'орденом');
+    }
+
+    /**
      * Tell whether the award has a legislative basis to show.
      *
      * Either a local document, an official external link, or both may be given.
