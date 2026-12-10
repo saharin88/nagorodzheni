@@ -12,6 +12,7 @@ use Filament\Support\Enums\IconSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -24,7 +25,21 @@ class DecreesTable
     {
         return $table
             ->lazyLoaded()
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('is_amendment', false))
+            ->paginated([5, 10, 20])
+            ->defaultPaginationPageOption(10)
+            ->paginationMode(PaginationMode::Cursor)
+            ->searchDebounce('750ms')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->where('is_amendment', false)
+                // The cursor pagination turns every order into a comparison, so it can only
+                // order plain columns whose value it reads from the model. The date is kept
+                // both with and without the time part, so the query orders the normalised
+                // date under the `date_only` name, which the model exposes for the cursor.
+                ->select('decrees.*')
+                ->selectRaw(match (DB::connection()->getDriverName()) {
+                    'pgsql' => 'CAST(decrees.date AS DATE) as date_only',
+                    default => 'DATE(decrees.date) as date_only',
+                }))
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
             ->recordUrl(fn (Decree $record): string => DecreeResource::getUrl('view', ['record' => $record]))
@@ -44,13 +59,15 @@ class DecreesTable
                     ->label(__('Decree date'))
                     ->alignCenter()
                     ->date()
+                    // The cursor pagination turns every order into a where clause on the same
+                    // column, so the order has to reference the normalised `date_only` alias
+                    // that the query selects. The identifier keeps the order deterministic,
+                    // which the cursor requires when several decrees share the same date.
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
 
                         /** @var Builder<Decree> $query */
-                        $query->orderBy("DATE(date) {$direction}")->orderByNumber($direction);
-
-                        return $query;
+                        return $query->orderBy('date_only', $direction)->orderBy('id', $direction);
                     }),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))

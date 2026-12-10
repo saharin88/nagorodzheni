@@ -7,6 +7,7 @@ use App\Filament\User\Resources\Awards\AwardResource;
 use App\Models\Award;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
+use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -16,7 +17,10 @@ class AwardsTable
     {
         return $table
             ->lazyLoaded()
-            ->defaultPaginationPageOption(50)
+            ->paginated([5, 10, 20])
+            ->defaultPaginationPageOption(10)
+            ->paginationMode(PaginationMode::Cursor)
+            ->searchDebounce('750ms')
             ->defaultSort('sort')
             ->recordUrl(fn (Award $record): string => AwardResource::getUrl('view', ['record' => $record]))
             ->columns([

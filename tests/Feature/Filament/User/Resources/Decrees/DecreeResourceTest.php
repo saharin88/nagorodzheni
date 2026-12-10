@@ -11,6 +11,8 @@ use App\Models\Decree;
 use App\Models\DecreeAmendment;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Pagination\CursorPaginator;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Livewire\livewire;
 
@@ -261,6 +263,63 @@ it('keeps an amending decree out of the public decree list', function () {
         ->loadTable()
         ->assertCanSeeTableRecords([$awarding])
         ->assertCanNotSeeTableRecords([$amending]);
+});
+
+it('orders the decrees by their date, the newest first', function () {
+    $newer = Decree::factory()->create(['number' => '2/2026', 'date' => '2026-05-08']);
+    $older = Decree::factory()->create(['number' => '1/2026', 'date' => '2026-05-07']);
+
+    livewire(ListDecrees::class)
+        ->loadTable()
+        ->assertCanSeeTableRecords([$newer, $older], inOrder: true);
+});
+
+it('navigates to the next page of the decree list', function () {
+    $decrees = collect(range(1, 12))->map(fn (int $index): Decree => Decree::factory()->create([
+        'number' => "{$index}/2026",
+        'date' => sprintf('2026-01-%02d', $index),
+    ]));
+
+    $component = livewire(ListDecrees::class)
+        ->loadTable()
+        ->set('tableRecordsPerPage', 5);
+
+    /** @var CursorPaginator $firstPage */
+    $firstPage = $component->instance()->getTableRecords();
+    $nextCursor = $firstPage->nextCursor()?->encode();
+
+    expect($nextCursor)->toBeString();
+
+    $component
+        ->call('setPage', $nextCursor, $component->instance()->getTablePaginationPageName())
+        ->assertOk()
+        ->assertCanSeeTableRecords([$decrees[6], $decrees[2]])
+        ->assertCanNotSeeTableRecords([$decrees[11], $decrees[1]]);
+});
+
+it('navigates to the next page when a decree date is stored without the time part', function () {
+    $decrees = collect(range(1, 7))->map(fn (int $index): Decree => Decree::factory()->create([
+        'number' => "{$index}/2026",
+        'date' => sprintf('2026-01-%02d', $index),
+    ]));
+
+    // The seeder stores the date without the time part, while Eloquent stores it with one.
+    // The fifth decree closes the first page, so its date is the one the cursor compares.
+    DB::table('decrees')->where('id', $decrees[2]->getKey())->update(['date' => '2026-01-03']);
+
+    $component = livewire(ListDecrees::class)
+        ->loadTable()
+        ->set('tableRecordsPerPage', 5);
+
+    /** @var CursorPaginator $firstPage */
+    $firstPage = $component->instance()->getTableRecords();
+    $nextCursor = $firstPage->nextCursor()?->encode();
+
+    $component
+        ->call('setPage', $nextCursor, $component->instance()->getTablePaginationPageName())
+        ->assertOk()
+        ->assertCanSeeTableRecords([$decrees[1], $decrees[0]])
+        ->assertCanNotSeeTableRecords([$decrees[2], $decrees[6]]);
 });
 
 it('leaves the years that carry only amending decrees out of the filter', function () {

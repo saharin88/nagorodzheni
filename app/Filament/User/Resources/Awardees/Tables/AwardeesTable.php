@@ -5,6 +5,7 @@ namespace App\Filament\User\Resources\Awardees\Tables;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Awardee;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,6 +16,10 @@ class AwardeesTable
     {
         return $table
             ->lazyLoaded()
+            ->paginated([5, 10, 20])
+            ->defaultPaginationPageOption(10)
+            ->paginationMode(PaginationMode::Cursor)
+            ->searchDebounce('750ms')
             ->defaultSort('full_name')
             ->columns(components: [
                 TextColumn::make('rank')

@@ -5,6 +5,7 @@ namespace App\Filament\User\Resources\Awards\Pages;
 use App\Filament\User\Resources\Awards\AwardResource;
 use App\Models\Award;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
 use Illuminate\Support\Str;
 
 /**
@@ -12,6 +13,8 @@ use Illuminate\Support\Str;
  */
 class ViewAward extends ViewRecord
 {
+    use RestrictsFileUploadsToSchemaComponents;
+
     protected static string $resource = AwardResource::class;
 
     /**
