@@ -155,7 +155,10 @@ it('recognises the awards the registry generalizes by their name', function () {
         ->and(Award::factory()->make(['name' => Award::HERO_OF_UKRAINE_NAME])->isStatePrize())->toBeFalse()
         ->and(Award::factory()->make(['name' => Award::HERO_OF_UKRAINE_NAME])->isHonoraryTitle())->toBeFalse()
         ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isStatePrize())->toBeFalse()
-        ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isHonoraryTitle())->toBeFalse();
+        ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isHonoraryTitle())->toBeFalse()
+        ->and(Award::factory()->make(['name' => 'орденом «За мужність» ІІІ ступеня'])->isOrder())->toBeTrue()
+        ->and(Award::factory()->make(['name' => 'медаллю «За врятоване життя»'])->isOrder())->toBeFalse()
+        ->and(Award::factory()->make(['name' => 'відзнакою Президента України «Золоте серце»'])->isOrder())->toBeFalse();
 });
 
 it('names the Hero of Ukraine page after the title alone', function () {
@@ -166,6 +169,36 @@ it('names the Hero of Ukraine page after the title alone', function () {
         ->assertDontSee('Нагороджені звання Герой України');
 });
 
+it('shows statute for the Hero of Ukraine title and orders', function (string $name) {
+    $award = Award::factory()->create([
+        'name' => $name,
+        'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
+    ]);
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Статут');
+})->with([
+    'Hero of Ukraine' => [Award::HERO_OF_UKRAINE_NAME],
+    'order' => ['орденом «За мужність» ІІІ ступеня'],
+]);
+
+it('shows regulations for medals, badges, honorary titles, and state prizes', function (string $name) {
+    $award = Award::factory()->create([
+        'name' => $name,
+        'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
+    ]);
+
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Положення');
+})->with([
+    'medal' => ['медаллю «За врятоване життя»'],
+    'badge' => ['відзнакою Президента України «Золоте серце»'],
+    'honorary title' => [Award::HONORARY_TITLE_NAME],
+    'state prize' => [Award::STATE_PRIZE_NAME],
+]);
+
 it('shows the legislation section with the official link only', function () {
     $award = Award::factory()->create([
         'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
@@ -173,7 +206,7 @@ it('shows the legislation section with the official link only', function () {
 
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
-        ->assertSee('Нормативно-правовий акт')
+        ->assertSee('Положення')
         ->assertSee('Текст документу на сайті Верховної Ради')
         ->assertSee('https://zakon.rada.gov.ua/laws/show/1155-96', false)
         ->assertDontSee('<iframe', false);
@@ -184,7 +217,7 @@ it('embeds the legislation document with a fallback link', function () {
 
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
-        ->assertSee('Нормативно-правовий акт')
+        ->assertSee('Положення')
         ->assertSee('Відкрити PDF у новій вкладці або завантажити')
         ->assertSee('awards/legislation/statute.pdf')
         ->assertSee('<iframe', false)
@@ -212,7 +245,8 @@ it('hides the legislation section when the award has no documents', function () 
 
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
-        ->assertDontSee('Нормативно-правовий акт')
+        ->assertDontSee('Статут')
+        ->assertDontSee('Положення')
         ->assertDontSee('<iframe', false);
 });
 
@@ -223,6 +257,6 @@ it('collapses the legislation section on the award page', function () {
 
     $this->get('/awards/'.$award->getRouteKey())
         ->assertOk()
-        ->assertSee('Нормативно-правовий акт')
+        ->assertSee('Положення')
         ->assertSee('fi-collapsible', false);
 });

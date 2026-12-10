@@ -51,7 +51,9 @@ class AwardInfolist
                             ])
                             ->columns(1)
                             ->columnSpan(['default' => 1, 'md' => fn (Get $get) => blank($get('image_path')) ? 3 : 2]),
-                        Section::make(__('Regulatory framework'))
+                        Section::make(fn (Award $record): string => $record->isHeroOfUkraine() || $record->isOrder()
+                            ? __('Statute')
+                            : __('Regulations'))
                             ->contained(false)
                             ->extraAttributes(['class' => 'right-aligned-section'])
                             ->icon(Heroicon::OutlinedDocumentText)
