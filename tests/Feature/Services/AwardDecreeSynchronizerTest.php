@@ -39,7 +39,7 @@ it('stores the new decrees of the list together with their awardees', function (
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 0]);
+        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
 
     // A decree that several searches list is stored once.
     expect($requestedSearches)->toBe([
@@ -93,7 +93,7 @@ it('stores the decrees of every search', function () {
         });
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 2, 'awardees' => 179, 'amendments' => 0, 'skipped' => 0]);
+        ->toBe(['added' => 2, 'awardees' => 179, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
 
     expect(Decree::query()->pluck('number')->sort()->values()->all())->toBe(['264/2022', '875/2026']);
 
@@ -121,7 +121,7 @@ it('stores the decree that names the award it confers', function () {
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 1, 'awardees' => 1, 'amendments' => 0, 'skipped' => 0]);
+        ->toBe(['added' => 1, 'awardees' => 1, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
 
     $decree = Decree::query()->sole();
 
@@ -154,25 +154,13 @@ it('stores nothing when every decree of the list is stored already', function ()
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 0]);
+        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
 
     Http::assertNothingSent();
     Queue::assertNotPushed(InflectAwardeeNamesJob::class);
 
     $this->assertDatabaseCount('decrees', 1);
     $this->assertDatabaseCount('awardees', 0);
-});
-
-it('rejects the list that carries no decrees at all', function () {
-    $this->mock(AwardDecreeListParser::class)
-        ->shouldReceive('getDecrees')
-        ->once()
-        ->andReturn([]);
-
-    expect(fn () => app(AwardDecreeSynchronizer::class)->sync())
-        ->toThrow(DecreeParseException::class);
-
-    $this->assertDatabaseCount('decrees', 0);
 });
 
 it('keeps importing the remaining decrees when one of them cannot be parsed', function () {
@@ -200,7 +188,7 @@ it('keeps importing the remaining decrees when one of them cannot be parsed', fu
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 1]);
+        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 1, 'failedSearches' => 0]);
 
     expect(Decree::query()->pluck('number')->all())->toBe(['875/2026']);
 });
@@ -229,7 +217,7 @@ it('removes the decree it has just stored when its awardees cannot be imported',
         ->andThrow(new DecreeParseException('Unable to parse decree awardees'));
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 1]);
+        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 1, 'failedSearches' => 0]);
 
     $this->assertDatabaseEmpty('decrees');
     $this->assertDatabaseEmpty('awardees');
@@ -268,7 +256,7 @@ it('stores the decree that amends other decrees with the links to its targets', 
         ]);
 
     expect(app(AwardDecreeSynchronizer::class)->sync())
-        ->toBe(['added' => 1, 'awardees' => 0, 'amendments' => 101, 'skipped' => 0]);
+        ->toBe(['added' => 1, 'awardees' => 0, 'amendments' => 101, 'skipped' => 0, 'failedSearches' => 0]);
 
     $decree = Decree::query()->where('number', '288/2026')->sole();
 
@@ -281,4 +269,71 @@ it('stores the decree that amends other decrees with the links to its targets', 
 
     $this->assertDatabaseCount('awardees', 0);
     Queue::assertNotPushed(InflectAwardeeNamesJob::class);
+});
+
+it('imports the decrees of the searches that find any when a search finds nothing', function () {
+    Queue::fake([InflectAwardeeNamesJob::class]);
+    Storage::fake('local');
+    Http::preventStrayRequests();
+
+    Http::fake([decreeUrl('8752026-61465') => Http::response(decreeFixture('875_2026.html'), 200)]);
+
+    $this->mock(AwardDecreeListParser::class)
+        ->shouldReceive('getDecrees')
+        ->times(6)
+        ->andReturnUsing(function (string $url): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+            return ($query['s-text'] ?? '') === __('the search text of the decree list about honorary titles', locale: 'uk')
+                ? []
+                : [['number' => '875/2026', 'url' => decreeUrl('8752026-61465')]];
+        });
+
+    expect(app(AwardDecreeSynchronizer::class)->sync())
+        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
+
+    expect(Decree::query()->pluck('number')->all())->toBe(['875/2026']);
+});
+
+it('imports the decrees of the searches that can be read when one search fails', function () {
+    Queue::fake([InflectAwardeeNamesJob::class]);
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    Log::spy();
+
+    Http::fake([decreeUrl('8752026-61465') => Http::response(decreeFixture('875_2026.html'), 200)]);
+
+    $this->mock(AwardDecreeListParser::class)
+        ->shouldReceive('getDecrees')
+        ->times(6)
+        ->andReturnUsing(function (string $url): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+            if (($query['s-text'] ?? '') === __('the search text of the decree list about honorary titles', locale: 'uk')) {
+                throw new DecreeParseException('The site protection answered instead of the decree list');
+            }
+
+            return [['number' => '875/2026', 'url' => decreeUrl('8752026-61465')]];
+        });
+
+    expect(app(AwardDecreeSynchronizer::class)->sync())
+        ->toBe(['added' => 1, 'awardees' => 174, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 1]);
+
+    expect(Decree::query()->pluck('number')->all())->toBe(['875/2026']);
+
+    Log::shouldHaveReceived('error')
+        ->once()
+        ->with(Mockery::type('string'), Mockery::type('array'));
+});
+
+it('fails when no search can be read', function () {
+    $this->mock(AwardDecreeListParser::class)
+        ->shouldReceive('getDecrees')
+        ->times(6)
+        ->andThrow(new DecreeParseException('The site protection answered instead of the decree list'));
+
+    expect(fn () => app(AwardDecreeSynchronizer::class)->sync())
+        ->toThrow(DecreeParseException::class, __('None of the decree searches could be read.'));
+
+    $this->assertDatabaseCount('decrees', 0);
 });

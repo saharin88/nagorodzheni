@@ -49,18 +49,19 @@ class ListDecrees extends ListRecords
 
                     $notification = Notification::make()
                         ->title(
-                            $result['skipped'] > 0
+                            $result['skipped'] > 0 || $result['failedSearches'] > 0
                                 ? __('Synchronization completed with errors')
                                 : __('Synchronization completed')
                         )
-                        ->body(__('New decrees: :added, Imported awardees: :awardees, Linked amendments: :amendments, Skipped decrees: :skipped', [
+                        ->body(__('New decrees: :added, Imported awardees: :awardees, Linked amendments: :amendments, Skipped decrees: :skipped, Failed searches: :failedSearches', [
                             'added' => $result['added'],
                             'awardees' => $result['awardees'],
                             'amendments' => $result['amendments'],
                             'skipped' => $result['skipped'],
+                            'failedSearches' => $result['failedSearches'],
                         ]));
 
-                    if ($result['skipped'] > 0) {
+                    if ($result['skipped'] > 0 || $result['failedSearches'] > 0) {
                         $notification->warning()->send();
 
                         return;

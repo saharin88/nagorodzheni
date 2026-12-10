@@ -276,6 +276,7 @@ it('runs decree synchronization from the header action', function () {
             'awardees' => 174,
             'amendments' => 0,
             'skipped' => 0,
+            'failedSearches' => 0,
         ]);
 
     livewire(ListDecrees::class)
@@ -284,11 +285,40 @@ it('runs decree synchronization from the header action', function () {
             Notification::make()
                 ->success()
                 ->title(__('Synchronization completed'))
-                ->body(__('New decrees: :added, Imported awardees: :awardees, Linked amendments: :amendments, Skipped decrees: :skipped', [
+                ->body(__('New decrees: :added, Imported awardees: :awardees, Linked amendments: :amendments, Skipped decrees: :skipped, Failed searches: :failedSearches', [
                     'added' => 2,
                     'awardees' => 174,
                     'amendments' => 0,
                     'skipped' => 0,
+                    'failedSearches' => 0,
+                ])),
+        );
+});
+
+it('warns about the searches it has failed to read during the manual sync', function () {
+    $this->mock(AwardDecreeSynchronizer::class)
+        ->shouldReceive('sync')
+        ->once()
+        ->andReturn([
+            'added' => 2,
+            'awardees' => 174,
+            'amendments' => 0,
+            'skipped' => 0,
+            'failedSearches' => 2,
+        ]);
+
+    livewire(ListDecrees::class)
+        ->callAction(TestAction::make('syncDecrees'))
+        ->assertNotified(
+            Notification::make()
+                ->warning()
+                ->title(__('Synchronization completed with errors'))
+                ->body(__('New decrees: :added, Imported awardees: :awardees, Linked amendments: :amendments, Skipped decrees: :skipped, Failed searches: :failedSearches', [
+                    'added' => 2,
+                    'awardees' => 174,
+                    'amendments' => 0,
+                    'skipped' => 0,
+                    'failedSearches' => 2,
                 ])),
         );
 });

@@ -25,8 +25,10 @@ it('translates the nominative names interface of the awardees table', function (
         ->toBe('Запустити відмінювання у називний відмінок для вибраних нагороджених, де це поле порожнє?')
         ->and(__('Nominative names are being generated in the background.'))
         ->toBe('ПІБ у називному відмінку буде згенеровано у фоновому режимі.')
-        ->and(__('The decree list came back empty [:url].', ['url' => 'https://example.com']))
-        ->toBe('Список указів виявився порожнім [https://example.com].')
+        ->and(__('None of the decree searches could be read.'))
+        ->toBe('Жодного пошуку указів не вдалося прочитати.')
+        ->and(__('Failed decree searches: :count', ['count' => 2]))
+        ->toBe('Пошуків указів з помилкою: 2')
         ->and(__('Unable to parse decree info from URL: :url', ['url' => 'https://example.com']))
         ->toBe('Не вдалося розібрати дані указу з URL: https://example.com');
 });

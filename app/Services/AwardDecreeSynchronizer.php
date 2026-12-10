@@ -21,13 +21,14 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
     ) {}
 
     /**
-     * @return array{added: int, awardees: int, amendments: int, skipped: int}
+     * @return array{added: int, awardees: int, amendments: int, skipped: int, failedSearches: int}
      *
-     * @throws DecreeParseException when the decree list cannot be read
+     * @throws DecreeParseException when no decree search can be read
      */
     public function sync(): array
     {
-        $decrees = $this->getDecrees();
+        $collection = $this->collectDecrees();
+        $decrees = $collection['decrees'];
 
         $storedNumbers = Decree::query()
             ->whereIn('number', array_column($decrees, 'number'))
@@ -55,7 +56,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
 
                 Log::error('Error during the award decree sync: '.$exception->getMessage(), [
                     'decree_number' => $decree['number'],
-                    'decree_url' => $decree['url'],
+                    'decree_url' => urldecode($decree['url']),
                     'exception' => $exception,
                 ]);
             }
@@ -66,6 +67,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
             'awardees' => $awardees,
             'amendments' => $amendments,
             'skipped' => $skipped,
+            'failedSearches' => $collection['failedSearches'],
         ];
     }
 
@@ -112,27 +114,61 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
      * A decree that awards the Hero of Ukraine title along with the other state
      * awards is listed by both searches, so the lists are merged on the number.
      *
-     * @return list<array{number: string, url: string}>
+     * A search that matches no decree is a normal outcome: the site answers such a
+     * search with the results container that lists no document, so the search gives
+     * nothing and leaves no trace. A search whose list cannot be read is logged and
+     * counted, and the run continues with the rest of the searches, because the sync
+     * is idempotent and a later run picks up what this one misses. Only a run that
+     * cannot read a single search fails.
      *
-     * @throws DecreeParseException when a decree list cannot be read
+     * @return array{decrees: list<array{number: string, url: string}>, failedSearches: int}
+     *
+     * @throws DecreeParseException when no decree search can be read
      */
-    private function getDecrees(): array
+    private function collectDecrees(): array
     {
         $decrees = [];
+        $failedSearches = 0;
+        $firstFailure = null;
 
-        foreach ($this->getDecreeListUrls() as $listUrl) {
-            $listed = $this->listParser->getDecrees($listUrl);
+        $listUrls = $this->getDecreeListUrls();
 
-            if ($listed === []) {
-                throw new DecreeParseException(__('The decree list came back empty [:url].', ['url' => $listUrl]));
+        foreach ($listUrls as $listUrl) {
+            try {
+                $listed = $this->listParser->getDecrees($listUrl);
+            } catch (DecreeParseException $exception) {
+                $failedSearches++;
+                $firstFailure ??= $exception;
+
+                Log::error('Unable to read the decree list of a search.', [
+                    'search_url' => urldecode($listUrl),
+                    'exception' => $exception,
+                ]);
+
+                continue;
             }
+
+            Log::debug('The decree search listed the decrees.', [
+                'search_url' => urldecode($listUrl),
+                'decrees' => count($listed),
+            ]);
 
             foreach ($listed as $decree) {
                 $decrees[$decree['number']] ??= $decree;
             }
         }
 
-        return array_values($decrees);
+        if ($failedSearches === count($listUrls)) {
+            throw new DecreeParseException(
+                __('None of the decree searches could be read.'),
+                previous: $firstFailure,
+            );
+        }
+
+        return [
+            'decrees' => array_values($decrees),
+            'failedSearches' => $failedSearches,
+        ];
     }
 
     /**
@@ -147,9 +183,9 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
                 's-num' => '',
                 'contain-rule' => 'contains',
                 's-text' => $searchText,
-                'date-from' => '20-05-2019',
-                'date-to' => date('d-m-Y'),
-                'order=desc' => 'desc',
+                'date-from' => now()->subMonthNoOverflow()->format('d-m-Y'),
+                // 'date-to' => '20-05-2019', // date('d-m-Y'),
+                // 'order' => 'desc',
                 // 'page' => '4',
             ]),
             $this->getSearchTexts(),
