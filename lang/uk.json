@@ -208,5 +208,6 @@
     "Unable to link the amendments": "Не вдалося пов'язати зміни",
     "Unable to parse the amended decrees [:url].": "Не вдалося розібрати змінені укази [:url].",
     "Applied": "Застосовано",
-    "Decrees with amendments": "Укази зі змінами"
+    "Decrees with amendments": "Укази зі змінами",
+    "Data from published decrees since :date": "Дані опублікованих указів із :date"
 }
