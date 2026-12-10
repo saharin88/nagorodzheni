@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $updated_at
  * @property-read int|null $awardees_count
  * @property-read int|null $posthumous_awardees_count
+ * @property-read string $date_only
  * @property-read string $rada_url
  * @property-read string|null $amendment_note
  * @property-read bool|null $has_amendments
@@ -115,6 +116,20 @@ class Decree extends Model
     public static function slugToNumber(string $slug): string
     {
         return preg_replace('/^(\d+)-(\d{4})$/', '$1/$2', $slug) ?? $slug;
+    }
+
+    /**
+     * The decree date without the time part.
+     *
+     * The date column keeps the date both with and without the time part, so the orders
+     * that normalise it in SQL expose it under this name, and the cursor pagination reads
+     * the value back from here to compare the pages.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function dateOnly(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->date->toDateString());
     }
 
     /**

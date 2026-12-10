@@ -3,6 +3,7 @@
 namespace App\Filament\User\Pages;
 
 use Filament\Pages\Page;
+use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
 
 /**
  * Static information page of the public panel.
@@ -19,6 +20,8 @@ use Filament\Pages\Page;
  */
 class Information extends Page
 {
+    use RestrictsFileUploadsToSchemaComponents;
+
     protected string $view = 'filament.pages.information';
 
     protected static ?int $navigationSort = 100;

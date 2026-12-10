@@ -7,7 +7,9 @@ use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Award;
 use App\Models\Awardee;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,11 +23,17 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AwardeesRelationManager extends RelationManager
 {
+    use RestrictsFileUploadsToSchemaComponents;
+
     protected static string $relationship = 'awardees';
 
     public function table(Table $table): Table
     {
         return $table
+            ->paginated([5, 10, 20])
+            ->defaultPaginationPageOption(10)
+            ->paginationMode(PaginationMode::Cursor)
+            ->searchDebounce('750ms')
             ->heading(null)
             ->recordTitleAttribute('full_name')
             ->defaultSort('full_name')
