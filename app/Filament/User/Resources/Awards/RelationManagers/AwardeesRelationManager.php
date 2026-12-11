@@ -37,7 +37,6 @@ class AwardeesRelationManager extends RelationManager
             ->heading(null)
             ->recordTitleAttribute('full_name')
             ->defaultSort('full_name')
-            ->defaultPaginationPageOption(25)
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('decree'))
             ->columns([
                 TextColumn::make('rank')

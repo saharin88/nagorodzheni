@@ -1,6 +1,8 @@
 {
     "(posthumous)": "(посмертно)",
+    "posthumous": "посмертно",
     "(:count posthumous)": "(:count посмертно)",
+    ":count posthumous": ":count посмертно",
     "Add award": "Додати нагороду",
     "Add awardee": "Додати нагородженого",
     "Add decree": "Додати указ",
@@ -211,5 +213,6 @@
     "Unable to parse the amended decrees [:url].": "Не вдалося розібрати змінені укази [:url].",
     "Applied": "Застосовано",
     "Decrees with amendments": "Укази зі змінами",
-    "Data from published decrees since :date": "Дані опублікованих указів із :date"
+    "Data from published decrees since :date": "Дані опублікованих указів із :date",
+    "Total awarded": "Всього нагороджено"
 }
