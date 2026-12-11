@@ -96,6 +96,39 @@ it('opens the decree page with its details for the visitors', function () {
         ->assertSee('https://www.president.gov.ua/documents/8752025-50123');
 });
 
+it('counts every awardee of the decree on its page', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    Awardee::factory()->count(3)->for($decree, 'decree')->create();
+
+    $html = livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Всього нагороджено')
+        ->html();
+
+    // The counter stands in the details grid of the decree, beside its icon.
+    expect($html)->toMatch('/fi-numeric[\s\S]*?<\/svg>\s*3\s*<\/div>/u');
+});
+
+it('names the posthumous part of the total awardees on the decree page', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    Awardee::factory()->count(3)->for($decree, 'decree')->create();
+    Awardee::factory()->count(2)->for($decree, 'decree')->create(['is_posthumous' => true]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSee('5 (2 посмертно)');
+});
+
+it('drops the repeated number when every awardee of the decree is posthumous', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    Awardee::factory()->count(3)->for($decree, 'decree')->create(['is_posthumous' => true]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSee('3 (посмертно)')
+        ->assertDontSee('3 (3 посмертно)');
+});
+
 it('does not resolve a decree by its identifier', function () {
     $decree = Decree::factory()->create(['number' => '875/2026']);
 
@@ -165,6 +198,100 @@ it('links the award of an awardee to the award page', function () {
         ->assertOk()
         ->assertSee(AwardResource::getUrl('view', ['record' => $award]))
         ->assertCanSeeTableRecords([$awardee]);
+});
+
+it('heads the awardees table in the row of the search field', function () {
+    // The title is drawn by the panel through a render hook, and the panel registers its
+    // hooks when it boots; a real request boots it in the middleware.
+    Filament::bootCurrentPanel();
+    $decree = Decree::factory()->create();
+    Awardee::factory()->for($decree, 'decree')->create();
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])
+        ->assertOk()
+        ->assertSee('Нагороджені')
+        ->assertSee('id="awardees"', escape: false);
+    $html = $component->html();
+    $headingPosition = mb_strpos($html, 'id="awardees"');
+    // The table grows no header row of its own, and the title stands at the start of the
+    // toolbar row, before the search field at its end.
+    expect($component->instance()->getTable()->getHeading())->toBeNull()
+        ->and($html)->not->toContain('class="fi-ta-header"')
+        ->and($headingPosition)->toBeLessThan(mb_strpos($html, 'fi-ta-search-field'));
+});
+it('offers only the awards the decree confers in the award filter', function () {
+    $decree = Decree::factory()->create();
+    $medal = Award::factory()->create(['name' => 'Медаль «За військову службу Україні»', 'sort' => 1]);
+    $order = Award::factory()->create(['name' => 'Орден Богдана Хмельницького', 'sort' => 2]);
+    $foreignAward = Award::factory()->create(['name' => 'Нагорода іншого указу']);
+
+    Awardee::factory()->for($decree, 'decree')->for($medal, 'award')->create();
+    Awardee::factory()->for($decree, 'decree')->for($order, 'award')->create();
+    Awardee::factory()->for(Decree::factory(), 'decree')->for($foreignAward, 'award')->create();
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])->assertOk();
+
+    // The options keep the order of the awards tables and leave out the other decrees.
+    expect($component->instance()->getTable()->getFilter('award')?->getOptions())
+        ->toBe([
+            $medal->getKey() => $medal->name,
+            $order->getKey() => $order->name,
+        ]);
+});
+
+it('hides the award filter of a decree that confers a single award', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    Awardee::factory()->count(2)->for($decree, 'decree')->for($award, 'award')->create();
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])->assertOk();
+
+    // Two awardees of the same award leave nothing to narrow down.
+    expect($component->instance()->getTable()->getFilter('award'))->toBeNull();
+});
+
+it('hides the posthumous filter when the decree awards nobody posthumously', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+    $otherAward = Award::factory()->create();
+
+    Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create();
+    Awardee::factory()->for($decree, 'decree')->for($otherAward, 'award')->create();
+    Awardee::factory()->for(Decree::factory(), 'decree')->create(['is_posthumous' => true]);
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])->assertOk();
+
+    expect($component->instance()->getTable()->getFilter('is_posthumous'))->toBeNull();
+});
+
+it('offers the posthumous filter when the decree awards someone posthumously', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+    $otherAward = Award::factory()->create();
+
+    $posthumous = Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create(['is_posthumous' => true]);
+    $living = Awardee::factory()->for($decree, 'decree')->for($otherAward, 'award')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])
+        ->assertOk()
+        ->filterTable('is_posthumous', '1')
+        ->assertCanSeeTableRecords([$posthumous])
+        ->assertCanNotSeeTableRecords([$living]);
 });
 
 it('returns not found for non-canonical decree url segments', function (string $segment) {
@@ -331,4 +458,82 @@ it('leaves the years that carry only amending decrees out of the filter', functi
         ->filterTable('decree_year', '2026')
         ->assertCanSeeTableRecords([$awarding])
         ->assertCanNotSeeTableRecords([$amending]);
+});
+
+it('summarises the awardees of the decree by award', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    $order = Award::factory()->create(['name' => 'Орден «За мужність» ІІІ ступеня']);
+    $medal = Award::factory()->create(['name' => 'Медаль «За військову службу Україні»']);
+
+    Awardee::factory()->count(2)->for($decree, 'decree')->for($order, 'award')->create();
+    Awardee::factory()->for($decree, 'decree')->for($order, 'award')->create(['is_posthumous' => true]);
+    Awardee::factory()->for($decree, 'decree')->for($medal, 'award')->create();
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Нагороджено')
+        ->assertSee('1 посмертно')
+        ->assertSee($order->name)
+        ->assertSee($medal->name)
+        // The award name leads to the award page it names.
+        ->assertSee(AwardResource::getUrl('view', ['record' => $order]))
+        ->assertSee(AwardResource::getUrl('view', ['record' => $medal]));
+});
+
+it('names the posthumous part of an award only when it is a part', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    $mixed = Award::factory()->create(['name' => 'Орден «За мужність»', 'sort' => 1]);
+    $entirelyPosthumous = Award::factory()->create(['name' => 'Медаль «За врятоване життя»', 'sort' => 2]);
+    $living = Award::factory()->create(['name' => 'Медаль «За працю і звитягу»', 'sort' => 3]);
+    Awardee::factory()->count(2)->for($decree, 'decree')->for($mixed, 'award')->create();
+    Awardee::factory()->for($decree, 'decree')->for($mixed, 'award')->create(['is_posthumous' => true]);
+    Awardee::factory()->count(3)->for($decree, 'decree')->for($entirelyPosthumous, 'award')->create(['is_posthumous' => true]);
+    Awardee::factory()->for($decree, 'decree')->for($living, 'award')->create();
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        // Three awardees of which one is posthumous: the number tells which part it marks.
+        ->assertSee('1 посмертно')
+        // Every awardee is posthumous: the number would only repeat the counter beside it.
+        ->assertSee('посмертно')
+        ->assertDontSee('3 посмертно');
+});
+it('aligns the award name and its counter in the two columns of a narrow table', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    $award = Award::factory()->create(['name' => 'Орден Богдана Хмельницького']);
+    Awardee::factory()->count(7)->for($decree, 'decree')->for($award, 'award')->create();
+    $html = livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        // The name column grows to the longest award name and the counter column starts
+        // right after it; the name is aligned to the left edge of its column, and the
+        // counter to its right edge.
+        ->assertSee('<td class="whitespace-nowrap py-2 ps-3.5 pe-6 align-middle">', escape: false)
+        ->assertSee('<td class="whitespace-nowrap py-2 ps-2 text-right align-middle font-medium tabular-nums text-gray-950 dark:text-white pe-3.5">', escape: false)
+        ->html();
+    // The counter is drawn as a bare localised number, and the table stays as narrow as
+    // its content instead of stretching across the entry.
+    expect($html)
+        ->toMatch('/<td class="whitespace-nowrap py-2 ps-2[^"]*">\s*7\s*<\/td>/u')
+        ->toContain('<table class="min-w-max')
+        ->not->toContain('<table class="w-full');
+});
+it('orders the award breakdown like the awards tables', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    $second = Award::factory()->create(['name' => 'Друга нагорода', 'sort' => 2]);
+    $first = Award::factory()->create(['name' => 'Перша нагорода', 'sort' => 1]);
+
+    Awardee::factory()->for($decree, 'decree')->for($second, 'award')->create();
+    Awardee::factory()->for($decree, 'decree')->for($first, 'award')->create();
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSeeInOrder([$first->name, $second->name]);
+});
+
+it('hides the award breakdown of a decree that awards nobody', function () {
+    $decree = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertDontSee('Нагороджено')
+        ->assertDontSee('Всього нагороджено');
 });

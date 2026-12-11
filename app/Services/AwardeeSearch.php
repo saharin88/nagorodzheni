@@ -170,7 +170,9 @@ class AwardeeSearch implements AwardeeSearchContract
      *
      * One aggregate query answers what a caller would otherwise ask once per
      * award: the count of the records and the posthumous part of it. The
-     * awards are ordered like the awards tables of the panels.
+     * awards are ordered like the awards tables of the panels. The slug is
+     * selected with the name, so a caller can link the award without loading
+     * the model again.
      *
      * @return Collection<int, Award>
      */
@@ -183,7 +185,7 @@ class AwardeeSearch implements AwardeeSearchContract
 
         return Award::query()
             ->joinSub($counts, 'decree_counts', 'awards.id', '=', 'decree_counts.award_id')
-            ->select(['awards.id', 'awards.name'])
+            ->select(['awards.id', 'awards.name', 'awards.slug'])
             ->selectRaw('decree_counts.awardees_count AS awardees_count')
             ->selectRaw('COALESCE(decree_counts.posthumous_awardees_count, 0) AS posthumous_awardees_count')
             ->orderBy('awards.sort')
