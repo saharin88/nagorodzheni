@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read int|null $awardees_count
  * @property-read int|null $posthumous_awardees_count
  * @property-read string $date_only
+ * @property-read int $number_ordinal
  * @property-read string $rada_url
  * @property-read string|null $amendment_note
  * @property-read bool|null $has_amendments
@@ -133,6 +134,21 @@ class Decree extends Model
     }
 
     /**
+     * The ordinal part of the decree number, without the year.
+     *
+     * The number keeps the year ("1131/2026"), and a string order would place
+     * "1000/2026" before "997/2026", so the orders that read the ordinal in SQL expose
+     * it under this name, and the cursor pagination reads the value back from here to
+     * compare the pages.
+     *
+     * @return Attribute<int, never>
+     */
+    protected function numberOrdinal(): Attribute
+    {
+        return Attribute::get(fn (): int => (int) explode('/', $this->number, 2)[0]);
+    }
+
+    /**
      * The address of the decree in the archive of the Verkhovna Rada of Ukraine.
      *
      * The `url` column keeps the president.gov.ua page, whose address ends with a hash
@@ -165,22 +181,41 @@ class Decree extends Model
     {
         $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
 
-        [$yearExpression, $ordinalExpression] = match (DB::connection()->getDriverName()) {
-            'sqlite' => [
-                "CAST(substr(number, instr(number || '/', '/') + 1) AS INTEGER)",
-                "CAST(substr(number, 1, instr(number || '/', '/') - 1) AS INTEGER)",
-            ],
-            'pgsql' => [
-                "CAST(NULLIF(split_part(number, '/', 2), '') AS INTEGER)",
-                "CAST(NULLIF(split_part(number, '/', 1), '') AS INTEGER)",
-            ],
-            default => [
-                "CAST(SUBSTRING_INDEX(number, '/', -1) AS UNSIGNED)",
-                "CAST(SUBSTRING_INDEX(number, '/', 1) AS UNSIGNED)",
-            ],
-        };
+        // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+        $query->orderByRaw(sprintf(
+            '%s %s, %s %s',
+            static::numberYearExpression($query->qualifyColumn('number')),
+            $direction,
+            static::numberOrdinalExpression($query->qualifyColumn('number')),
+            $direction,
+        ));
+    }
 
-        $query->orderByRaw("{$yearExpression} {$direction}, {$ordinalExpression} {$direction}");
+    /**
+     * Build the SQL expression that reads the year out of the number column.
+     *
+     * The column is a string ("997/2026"), so the parts are only comparable numerically
+     * after they are read out of it and cast to integers.
+     */
+    public static function numberYearExpression(string $column = 'number'): string
+    {
+        return match (DB::connection()->getDriverName()) {
+            'sqlite' => "CAST(substr({$column}, instr({$column} || '/', '/') + 1) AS INTEGER)",
+            'pgsql' => "CAST(NULLIF(split_part({$column}, '/', 2), '') AS INTEGER)",
+            default => "CAST(SUBSTRING_INDEX({$column}, '/', -1) AS UNSIGNED)",
+        };
+    }
+
+    /**
+     * Build the SQL expression that reads the ordinal out of the number column.
+     */
+    public static function numberOrdinalExpression(string $column = 'number'): string
+    {
+        return match (DB::connection()->getDriverName()) {
+            'sqlite' => "CAST(substr({$column}, 1, instr({$column} || '/', '/') - 1) AS INTEGER)",
+            'pgsql' => "CAST(NULLIF(split_part({$column}, '/', 1), '') AS INTEGER)",
+            default => "CAST(SUBSTRING_INDEX({$column}, '/', 1) AS UNSIGNED)",
+        };
     }
 
     /**

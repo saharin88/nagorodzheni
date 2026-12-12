@@ -40,7 +40,14 @@ class DecreesTable
                 ->selectRaw(match (DB::connection()->getDriverName()) {
                     'pgsql' => 'CAST(decrees.date AS DATE) as date_only',
                     default => 'DATE(decrees.date) as date_only',
-                }))
+                })
+                // The decrees signed on the same day share the date, so their order would
+                // fall back to the identifier, which has nothing to do with the numbering.
+                // The number is read without the year and cast to an integer, because a
+                // string order would place "1000/2026" before "997/2026". The model exposes
+                // the value under the `number_ordinal` name for the cursor to read back.
+                // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+                ->selectRaw(Decree::numberOrdinalExpression('decrees.number').' as number_ordinal'))
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
             ->recordUrl(fn (Decree $record): string => DecreeResource::getUrl('view', ['record' => $record]))
@@ -61,14 +68,18 @@ class DecreesTable
                     ->alignCenter()
                     ->date()
                     // The cursor pagination turns every order into a where clause on the same
-                    // column, so the order has to reference the normalised `date_only` alias
-                    // that the query selects. The identifier keeps the order deterministic,
-                    // which the cursor requires when several decrees share the same date.
+                    // column, so the order has to reference the `date_only` and `number_ordinal`
+                    // aliases that the query selects. The decrees signed on the same day are
+                    // ordered by their number, and the identifier keeps the order unique, which
+                    // the cursor requires to not repeat or skip a record between the pages.
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
 
                         /** @var Builder<Decree> $query */
-                        return $query->orderBy('date_only', $direction)->orderBy('id', $direction);
+                        return $query
+                            ->orderBy('date_only', $direction)
+                            ->orderBy('number_ordinal', $direction)
+                            ->orderBy('id', $direction);
                     }),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))

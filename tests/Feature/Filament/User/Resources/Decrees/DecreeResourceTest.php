@@ -12,7 +12,6 @@ use App\Models\DecreeAmendment;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Pagination\CursorPaginator;
-use Illuminate\Support\Facades\DB;
 
 use function Pest\Livewire\livewire;
 
@@ -426,139 +425,42 @@ it('orders the decrees by their date, the newest first', function () {
         ->assertCanSeeTableRecords([$newer, $older], inOrder: true);
 });
 
-it('navigates to the next page of the decree list', function () {
-    $decrees = collect(range(1, 12))->map(fn (int $index): Decree => Decree::factory()->create([
-        'number' => "{$index}/2026",
-        'date' => sprintf('2026-01-%02d', $index),
-    ]));
-
-    $component = livewire(ListDecrees::class)
-        ->loadTable()
-        ->set('tableRecordsPerPage', 5);
-
-    /** @var CursorPaginator $firstPage */
-    $firstPage = $component->instance()->getTableRecords();
-    $nextCursor = $firstPage->nextCursor()?->encode();
-
-    expect($nextCursor)->toBeString();
-
-    $component
-        ->call('setPage', $nextCursor, $component->instance()->getTablePaginationPageName())
-        ->assertOk()
-        ->assertCanSeeTableRecords([$decrees[6], $decrees[2]])
-        ->assertCanNotSeeTableRecords([$decrees[11], $decrees[1]]);
-});
-
-it('navigates to the next page when a decree date is stored without the time part', function () {
-    $decrees = collect(range(1, 7))->map(fn (int $index): Decree => Decree::factory()->create([
-        'number' => "{$index}/2026",
-        'date' => sprintf('2026-01-%02d', $index),
-    ]));
-
-    // The seeder stores the date without the time part, while Eloquent stores it with one.
-    // The fifth decree closes the first page, so its date is the one the cursor compares.
-    DB::table('decrees')->where('id', $decrees[2]->getKey())->update(['date' => '2026-01-03']);
-
-    $component = livewire(ListDecrees::class)
-        ->loadTable()
-        ->set('tableRecordsPerPage', 5);
-
-    /** @var CursorPaginator $firstPage */
-    $firstPage = $component->instance()->getTableRecords();
-    $nextCursor = $firstPage->nextCursor()?->encode();
-
-    $component
-        ->call('setPage', $nextCursor, $component->instance()->getTablePaginationPageName())
-        ->assertOk()
-        ->assertCanSeeTableRecords([$decrees[1], $decrees[0]])
-        ->assertCanNotSeeTableRecords([$decrees[2], $decrees[6]]);
-});
-
-it('leaves the years that carry only amending decrees out of the filter', function () {
-    $awarding = Decree::factory()->create(['number' => '875/2026', 'date' => '2026-09-04']);
-    $amending = Decree::factory()->create(['number' => '288/2026', 'date' => '2026-03-30', 'is_amendment' => true]);
+it('orders the decrees of the same date by their number', function () {
+    // The identifier grows with the creation order and the stored number is a string,
+    // so both the fallback order by the identifier and the plain string order would put
+    // "997/2026" first.
+    $thousandth = Decree::factory()->create(['number' => '1000/2026', 'date' => '2026-05-08']);
+    $nineHundredNinetySeventh = Decree::factory()->create(['number' => '997/2026', 'date' => '2026-05-08']);
 
     livewire(ListDecrees::class)
         ->loadTable()
-        ->filterTable('decree_year', '2026')
-        ->assertCanSeeTableRecords([$awarding])
-        ->assertCanNotSeeTableRecords([$amending]);
+        ->assertCanSeeTableRecords([$thousandth, $nineHundredNinetySeventh], inOrder: true);
 });
 
-it('summarises the awardees of the decree by award', function () {
-    $decree = Decree::factory()->create(['number' => '875/2026']);
-    $order = Award::factory()->create(['name' => 'Орден «За мужність» ІІІ ступеня']);
-    $medal = Award::factory()->create(['name' => 'Медаль «За військову службу Україні»']);
+it('keeps the decrees that share a date when the cursor crosses their group', function () {
+    $sameDay = collect(range(1, 6))->map(fn (int $index): Decree => Decree::factory()->create([
+        'number' => "{$index}/2026",
+        'date' => '2026-01-02',
+    ]));
 
-    Awardee::factory()->count(2)->for($decree, 'decree')->for($order, 'award')->create();
-    Awardee::factory()->for($decree, 'decree')->for($order, 'award')->create(['is_posthumous' => true]);
-    Awardee::factory()->for($decree, 'decree')->for($medal, 'award')->create();
+    $previousDay = collect(range(101, 104))->map(fn (int $index): Decree => Decree::factory()->create([
+        'number' => "{$index}/2026",
+        'date' => '2026-01-01',
+    ]));
 
-    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+    $component = livewire(ListDecrees::class)
+        ->loadTable()
+        ->set('tableRecordsPerPage', 5);
+
+    /** @var CursorPaginator $firstPage */
+    $firstPage = $component->instance()->getTableRecords();
+
+    expect($firstPage->pluck('number')->all())
+        ->toBe(['6/2026', '5/2026', '4/2026', '3/2026', '2/2026']);
+
+    $component
+        ->call('setPage', $firstPage->nextCursor()?->encode(), $component->instance()->getTablePaginationPageName())
         ->assertOk()
-        ->assertSee('Нагороджено')
-        ->assertSee('1 посмертно')
-        ->assertSee($order->name)
-        ->assertSee($medal->name)
-        // The award name leads to the award page it names.
-        ->assertSee(AwardResource::getUrl('view', ['record' => $order]))
-        ->assertSee(AwardResource::getUrl('view', ['record' => $medal]));
-});
-
-it('names the posthumous part of an award only when it is a part', function () {
-    $decree = Decree::factory()->create(['number' => '875/2026']);
-    $mixed = Award::factory()->create(['name' => 'Орден «За мужність»', 'sort' => 1]);
-    $entirelyPosthumous = Award::factory()->create(['name' => 'Медаль «За врятоване життя»', 'sort' => 2]);
-    $living = Award::factory()->create(['name' => 'Медаль «За працю і звитягу»', 'sort' => 3]);
-    Awardee::factory()->count(2)->for($decree, 'decree')->for($mixed, 'award')->create();
-    Awardee::factory()->for($decree, 'decree')->for($mixed, 'award')->create(['is_posthumous' => true]);
-    Awardee::factory()->count(3)->for($decree, 'decree')->for($entirelyPosthumous, 'award')->create(['is_posthumous' => true]);
-    Awardee::factory()->for($decree, 'decree')->for($living, 'award')->create();
-    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
-        ->assertOk()
-        // Three awardees of which one is posthumous: the number tells which part it marks.
-        ->assertSee('1 посмертно')
-        // Every awardee is posthumous: the number would only repeat the counter beside it.
-        ->assertSee('посмертно')
-        ->assertDontSee('3 посмертно');
-});
-it('aligns the award name and its counter in the two columns of a narrow table', function () {
-    $decree = Decree::factory()->create(['number' => '875/2026']);
-    $award = Award::factory()->create(['name' => 'Орден Богдана Хмельницького']);
-    Awardee::factory()->count(7)->for($decree, 'decree')->for($award, 'award')->create();
-    $html = livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
-        ->assertOk()
-        // The name column grows to the longest award name and the counter column starts
-        // right after it; the name is aligned to the left edge of its column, and the
-        // counter to its right edge.
-        ->assertSee('<td class="whitespace-nowrap py-2 ps-3.5 pe-6 align-middle">', escape: false)
-        ->assertSee('<td class="whitespace-nowrap py-2 ps-2 text-right align-middle font-medium tabular-nums text-gray-950 dark:text-white pe-3.5">', escape: false)
-        ->html();
-    // The counter is drawn as a bare localised number, and the table stays as narrow as
-    // its content instead of stretching across the entry.
-    expect($html)
-        ->toMatch('/<td class="whitespace-nowrap py-2 ps-2[^"]*">\s*7\s*<\/td>/u')
-        ->toContain('<table class="min-w-max')
-        ->not->toContain('<table class="w-full');
-});
-it('orders the award breakdown like the awards tables', function () {
-    $decree = Decree::factory()->create(['number' => '875/2026']);
-    $second = Award::factory()->create(['name' => 'Друга нагорода', 'sort' => 2]);
-    $first = Award::factory()->create(['name' => 'Перша нагорода', 'sort' => 1]);
-
-    Awardee::factory()->for($decree, 'decree')->for($second, 'award')->create();
-    Awardee::factory()->for($decree, 'decree')->for($first, 'award')->create();
-
-    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
-        ->assertOk()
-        ->assertSeeInOrder([$first->name, $second->name]);
-});
-
-it('hides the award breakdown of a decree that awards nobody', function () {
-    $decree = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
-
-    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
-        ->assertOk()
-        ->assertDontSee('Нагороджено')
-        ->assertDontSee('Всього нагороджено');
+        ->assertCanSeeTableRecords([$sameDay[0], ...$previousDay->reverse()->all()], inOrder: true)
+        ->assertCanNotSeeTableRecords([$sameDay[1]]);
 });

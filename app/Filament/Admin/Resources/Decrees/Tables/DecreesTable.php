@@ -35,13 +35,23 @@ class DecreesTable
         return $table
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withExists([
-                'amendmentReferences as has_amendments',
-                'amendmentReferences as has_pending_amendments' => fn (Builder $query
-                ): Builder => $query->whereNull('applied_at'),
-                'amendmentReferences as has_applied_amendments' => fn (Builder $query
-                ): Builder => $query->whereNotNull('applied_at'),
-            ]))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                // The select has to be built before `withExists()`: `select()` replaces the
+                // column list, so calling it afterwards would drop the `has_*` subselects.
+                ->select('decrees.*')
+                ->selectRaw(match (DB::connection()->getDriverName()) {
+                    'pgsql' => 'CAST(decrees.date AS DATE) as date_only',
+                    default => 'DATE(decrees.date) as date_only',
+                })
+                // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+                ->selectRaw(Decree::numberOrdinalExpression('decrees.number').' as number_ordinal')
+                ->withExists([
+                    'amendmentReferences as has_amendments',
+                    'amendmentReferences as has_pending_amendments' => fn (Builder $query
+                    ): Builder => $query->whereNull('applied_at'),
+                    'amendmentReferences as has_applied_amendments' => fn (Builder $query
+                    ): Builder => $query->whereNotNull('applied_at'),
+                ]))
             ->columns([
                 TextColumn::make('number')
                     ->label(__('Decree number'))
@@ -65,13 +75,19 @@ class DecreesTable
                     ->label(__('Decree date'))
                     ->alignCenter()
                     ->date()
+                    // The cursor pagination turns every order into a where clause on the same
+                    // column, so the order has to reference the `date_only` and `number_ordinal`
+                    // aliases that the query selects. The decrees signed on the same day are
+                    // ordered by their number, and the identifier keeps the order unique, which
+                    // the cursor requires to not repeat or skip a record between the pages.
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
 
                         /** @var Builder<Decree> $query */
-                        $query->orderBy("DATE(date) {$direction}")->orderByNumber($direction);
-
-                        return $query;
+                        return $query
+                            ->orderBy('date_only', $direction)
+                            ->orderBy('number_ordinal', $direction)
+                            ->orderBy('id', $direction);
                     }),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))
