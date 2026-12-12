@@ -294,7 +294,7 @@ it('generates a slug from the award name on create', function () {
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
-    expect(Award::query()->where('name', 'Герой України')->sole()->slug)->toBe('heroy-ukrayiny');
+    expect(Award::query()->where('name', 'Герой України')->sole()->slug)->toBe('heroi-ukrainy');
 });
 
 it('stores a slug provided in the form', function () {
@@ -314,7 +314,7 @@ it('rejects a duplicate award slug', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Орден Богдана Хмельницького')
-        ->set('mountedActions.0.data.slug', 'heroy-ukrayiny')
+        ->set('mountedActions.0.data.slug', 'heroi-ukrainy')
         ->callMountedAction()
         ->assertHasFormErrors([
             'slug' => 'unique',
@@ -326,7 +326,7 @@ it('prefills the slug field from the award name', function () {
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
         ->assertSchemaStateSet([
-            'slug' => 'heroy-ukrayiny',
+            'slug' => 'heroi-ukrainy',
         ]);
 });
 
@@ -339,7 +339,7 @@ it('keeps the slug when the award name changes', function () {
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
-    expect($award->refresh()->slug)->toBe('heroy-ukrayiny');
+    expect($award->refresh()->slug)->toBe('heroi-ukrainy');
 });
 
 it('stores the official legislation link of an award', function () {

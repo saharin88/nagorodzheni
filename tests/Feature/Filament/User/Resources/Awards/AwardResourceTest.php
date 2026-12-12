@@ -79,9 +79,9 @@ it('opens the award page for the visitors', function () {
     ]);
     Awardee::factory()->for($award, 'award')->create();
 
-    expect($award->getRouteKey())->toBe('heroy-ukrayiny');
+    expect($award->getRouteKey())->toBe('heroi-ukrainy');
 
-    $this->get('/awards/heroy-ukrayiny')
+    $this->get('/awards/heroi-ukrainy')
         ->assertOk()
         ->assertSee('Герой України')
         ->assertSee('Дата заснування')

@@ -15,13 +15,13 @@ it('keeps the slug that is provided explicitly', function () {
 });
 
 it('adds a numeric suffix when the transliterated name is already taken', function () {
-    Award::factory()->create(['name' => 'Герой України', 'slug' => 'heroy-ukrayiny']);
+    Award::factory()->create(['name' => 'Герой України', 'slug' => 'heroi-ukrainy']);
 
     $sameSlugAward = Award::factory()->create(['name' => 'ГЕРОЙ УКРАЇНИ']);
     $thirdAward = Award::factory()->create(['name' => 'Герой  України']);
 
-    expect($sameSlugAward->slug)->toBe('heroy-ukrayiny-2')
-        ->and($thirdAward->slug)->toBe('heroy-ukrayiny-3');
+    expect($sameSlugAward->slug)->toBe('heroi-ukrainy-2')
+        ->and($thirdAward->slug)->toBe('heroi-ukrainy-3');
 });
 
 it('does not change the slug when the award is renamed', function () {
@@ -29,7 +29,7 @@ it('does not change the slug when the award is renamed', function () {
 
     $award->update(['name' => 'Орден Богдана Хмельницького']);
 
-    expect($award->refresh()->slug)->toBe('heroy-ukrayiny');
+    expect($award->refresh()->slug)->toBe('heroi-ukrainy');
 });
 
 it('generates a new slug when the stored one is cleared', function () {
@@ -37,12 +37,12 @@ it('generates a new slug when the stored one is cleared', function () {
 
     $award->update(['slug' => null]);
 
-    expect($award->refresh()->slug)->toBe('heroy-ukrayiny');
+    expect($award->refresh()->slug)->toBe('heroi-ukrainy');
 });
 
 it('uses the slug as the route key', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
 
     expect($award->getRouteKeyName())->toBe('slug')
-        ->and($award->getRouteKey())->toBe('heroy-ukrayiny');
+        ->and($award->getRouteKey())->toBe('heroi-ukrainy');
 });

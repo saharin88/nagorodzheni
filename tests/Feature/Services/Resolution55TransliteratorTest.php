@@ -1,18 +1,18 @@
 <?php
 
 use App\Contracts\UkrainianTransliterator;
-use App\Services\Dstu9112Transliterator;
+use App\Services\Resolution55Transliterator;
 
 beforeEach(function () {
     $this->transliterator = app(UkrainianTransliterator::class);
 });
 
-it('resolves the ДСТУ 9112:2021 implementation', function () {
-    expect($this->transliterator)->toBeInstanceOf(Dstu9112Transliterator::class)
+it('resolves the постанова № 55 implementation', function () {
+    expect($this->transliterator)->toBeInstanceOf(Resolution55Transliterator::class)
         ->and(app(UkrainianTransliterator::class))->toBe($this->transliterator);
 });
 
-it('transliterates the letters of the standard', function (string $cyrillic, string $latin) {
+it('transliterates the letters of the resolution', function (string $cyrillic, string $latin) {
     expect($this->transliterator->transliterate($cyrillic))->toBe($latin);
 })->with([
     'а' => ['абвгде', 'abvhde'],
@@ -65,7 +65,13 @@ it('keeps digits and latin letters', function () {
         ->toBe('ivan 2-y');
 });
 
-it('transliterates a full name into a stable URL segment', function () {
-    expect($this->transliterator->transliterate('Кумов Ігор Миколайович'))
-        ->toBe('kumov ihor mykolaiovych');
-});
+it('spells the names the way the resolution does', function (string $cyrillic, string $latin) {
+    expect($this->transliterator->transliterate($cyrillic))->toBe($latin);
+})->with([
+    'Герой України' => ['Герой України', 'heroi ukrainy'],
+    'Кумов Ігор Миколайович' => ['Кумов Ігор Миколайович', 'kumov ihor mykolaiovych'],
+    'Сергієнко' => ['Сергієнко', 'serhiienko'],
+    'Заїка' => ['Заїка', 'zaika'],
+    'Миколаївка' => ['Миколаївка', 'mykolaivka'],
+    'Пєтухов' => ['Пєтухов', 'pietukhov'],
+]);

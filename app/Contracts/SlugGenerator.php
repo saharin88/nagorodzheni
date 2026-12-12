@@ -22,6 +22,11 @@ interface SlugGenerator
     public const string DEFAULT_FALLBACK = 'slug';
 
     /**
+     * The column that holds the value the slug is built from.
+     */
+    public function sourceColumn(): string;
+
+    /**
      * Build the URL segment for the given source value.
      *
      * The result is not checked against the stored records: the same source always
@@ -35,10 +40,28 @@ interface SlugGenerator
      * Build the URL segment for the given source value that no other record uses yet.
      *
      * A numeric suffix is appended when the transliterated value is taken:
-     * "heroy-ukrayiny", "heroy-ukrayiny-2", "heroy-ukrayiny-3" and so on.
+     * "heroi-ukrainy", "heroi-ukrainy-2", "heroi-ukrainy-3" and so on.
      *
      * @param  TModel|null  $ignore  the record that keeps its own slug, usually the one being updated
      * @return string the URL segment, never empty and unique within the records of the model
      */
     public function uniqueSlug(string $source, ?Model $ignore = null): string;
+
+    /**
+     * Rebuild the stored slug of every record of the model from the source column.
+     *
+     * The rebuild runs the same policy as uniqueSlug(), so the result does not depend
+     * on the slugs the column holds now: the records are walked in the order of their
+     * keys, the oldest keeps the base slug and the next ones get the numeric suffixes.
+     * A stored slug that already matches its rebuilt value is left untouched, and no
+     * timestamps are touched, so a rebuild is a data correction and not an update of
+     * the records.
+     *
+     * A dry run walks the records and reports the changes without writing them.
+     *
+     * @return array{checked: int, updated: int, samples: list<array{id: int|string, from: string, to: string}>}
+     *                                                                                                           "updated" counts the records whose slug differs, and "samples" holds the
+     *                                                                                                           first few of those changes for the report
+     */
+    public function resync(bool $dryRun = false, int $chunkSize = 500): array;
 }

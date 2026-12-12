@@ -2,17 +2,19 @@
 
 namespace App\Contracts;
 
-use App\Services\Dstu9112Transliterator;
+use App\Services\Resolution55Transliterator;
 use Illuminate\Container\Attributes\Bind;
 use Illuminate\Container\Attributes\Singleton;
 
 /**
  * Transliteration of Ukrainian into Latin script.
  *
- * The standard is fixed once and shared: a slug, a file name or any other value
- * that has to leave the Cyrillic script transliterates the same way everywhere.
+ * The rules are fixed once and shared: a slug, a file name or any other value that
+ * has to leave the Cyrillic script transliterates the same way everywhere. The
+ * official rules — постанова Кабінету Міністрів України № 55 від 27.01.2010 — are
+ * implemented by a single class, so a caller never picks a mapping of its own.
  */
-#[Bind(Dstu9112Transliterator::class)]
+#[Bind(Resolution55Transliterator::class)]
 #[Singleton]
 interface UkrainianTransliterator
 {
