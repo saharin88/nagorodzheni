@@ -12,6 +12,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Model;
 
 class AwardResource extends Resource
 {
@@ -51,6 +53,23 @@ class AwardResource extends Resource
         return [
             //
         ];
+    }
+
+    /**
+     * An award that still has award records cannot be deleted.
+     *
+     * The awardees table restricts the award foreign key on delete, so the panel
+     * must not offer an action the database refuses. Awards are merged instead.
+     *
+     * @param  Award  $record
+     */
+    public static function getDeleteAuthorizationResponse(Model $record): Response
+    {
+        if ($record->awardees()->exists()) {
+            return Response::deny(__('An award with awardees cannot be deleted. Merge it with another award instead.'));
+        }
+
+        return static::getAuthorizationResponse('delete', $record);
     }
 
     public static function getPages(): array

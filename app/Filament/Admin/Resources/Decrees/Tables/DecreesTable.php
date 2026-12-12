@@ -225,7 +225,11 @@ class DecreesTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        // The per-record check skips the decrees that still have
+                        // awardees: the awardees table restricts the foreign key, so
+                        // deleting one would fail the request.
+                        ->authorizeIndividualRecords(),
                 ]),
             ]);
     }

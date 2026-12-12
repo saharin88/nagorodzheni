@@ -12,6 +12,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 
 class DecreeResource extends Resource
@@ -50,6 +51,23 @@ class DecreeResource extends Resource
     public static function canEdit(Model $record): bool
     {
         return false;
+    }
+
+    /**
+     * A decree that still has award records cannot be deleted.
+     *
+     * The awardees table restricts the decree foreign key on delete, so the panel
+     * must not offer an action the database refuses.
+     *
+     * @param  Decree  $record
+     */
+    public static function getDeleteAuthorizationResponse(Model $record): Response
+    {
+        if ($record->awardees()->exists()) {
+            return Response::deny(__('A decree with awardees cannot be deleted.'));
+        }
+
+        return static::getAuthorizationResponse('delete', $record);
     }
 
     public static function getRelations(): array

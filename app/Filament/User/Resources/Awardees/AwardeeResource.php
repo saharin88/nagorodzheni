@@ -5,9 +5,13 @@ namespace App\Filament\User\Resources\Awardees;
 use App\Filament\Traits\HasFilterableUrls;
 use App\Filament\Traits\IsReadOnlyResource;
 use App\Filament\User\Resources\Awardees\Pages\ListAwardees;
+use App\Filament\User\Resources\Awardees\Pages\ViewAwardee;
+use App\Filament\User\Resources\Awardees\RelationManagers\NamesakesRelationManager;
+use App\Filament\User\Resources\Awardees\Schemas\AwardeeInfolist;
 use App\Filament\User\Resources\Awardees\Tables\AwardeesTable;
 use App\Models\Awardee;
 use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +45,11 @@ class AwardeeResource extends Resource
         return AwardeesTable::configure($table);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return AwardeeInfolist::configure($schema);
+    }
+
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
@@ -49,13 +58,16 @@ class AwardeeResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            NamesakesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
     {
         return [
             'index' => ListAwardees::route('/'),
+            'view' => ViewAwardee::route('/{record}'),
         ];
     }
 
@@ -94,17 +106,7 @@ class AwardeeResource extends Resource
      */
     public static function getGlobalSearchResultUrl(Model $record): ?string
     {
-        return static::getUrl('index', [
-            'search' => $record->full_name_nominative ?? $record->full_name,
-            'filters' => [
-                'award' => [
-                    'values' => [$record->award_id],
-                ],
-                'decree' => [
-                    'values' => [$record->decree_id],
-                ],
-            ],
-        ]);
+        return static::getUrl('view', ['record' => $record]);
     }
 
     public static function getGlobalSearchEloquentQuery(): Builder

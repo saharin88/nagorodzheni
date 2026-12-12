@@ -97,7 +97,9 @@ abstract class AwardeeTool extends Tool
             'awardees' => $schema->array()
                 ->description('Award records matching the request.')
                 ->items($schema->object([
-                    'id' => $schema->integer()->required(),
+                    'id' => $schema->integer()
+                        ->description('Identifier of the award record.')
+                        ->required(),
                     'full_name' => $schema->string()
                         ->description('Full name as written in the decree (genitive case).')
                         ->required(),

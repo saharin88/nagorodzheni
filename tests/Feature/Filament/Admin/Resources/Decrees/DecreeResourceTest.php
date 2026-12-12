@@ -587,3 +587,23 @@ it('marks a hero decree with a star and not with a pencil', function () {
         ->toContain(starIconPath())
         ->not->toContain(pencilIconPath());
 });
+
+it('does not offer deleting a decree that still has awardees', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    Awardee::factory()->for($decree, 'decree')->create();
+
+    livewire(ListDecrees::class)
+        ->assertCanSeeTableRecords([$decree])
+        ->assertActionHidden(TestAction::make('delete')->table($decree));
+
+    expect(Decree::query()->whereKey($decree->getKey())->exists())->toBeTrue();
+});
+
+it('deletes a decree that has no awardees', function () {
+    $decree = Decree::factory()->create(['number' => '288/2026', 'is_amendment' => true]);
+
+    livewire(ListDecrees::class)
+        ->callAction(TestAction::make('delete')->table($decree));
+
+    expect(Decree::query()->whereKey($decree->getKey())->exists())->toBeFalse();
+});

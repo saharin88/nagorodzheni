@@ -111,7 +111,11 @@ class AwardsTable
                                 ]))
                                 ->send();
                         }),
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        // The per-record check hides the protected awards from the
+                        // bulk delete: the awardees table restricts the foreign key,
+                        // so a selected award with awardees would fail the request.
+                        ->authorizeIndividualRecords(),
                 ]),
             ]);
     }

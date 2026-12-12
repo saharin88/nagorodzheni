@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Awards\RelationManagers;
 
+use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\Pages\ViewAward;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Award;
@@ -37,6 +38,7 @@ class AwardeesRelationManager extends RelationManager
             ->heading(null)
             ->recordTitleAttribute('full_name')
             ->defaultSort('full_name')
+            ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl('view', ['record' => $record]))
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('decree'))
             ->columns([
                 TextColumn::make('rank')
