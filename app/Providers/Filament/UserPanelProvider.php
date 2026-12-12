@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\User\Pages\Dashboard;
+use App\Filament\User\Resources\Awardees\RelationManagers\NamesakesRelationManager;
 use App\Filament\User\Resources\Awards\RelationManagers\AwardeesRelationManager as AwardAwardeesRelationManager;
 use App\Filament\User\Resources\Decrees\RelationManagers\AwardeesRelationManager as DecreeAwardeesRelationManager;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -54,14 +55,21 @@ class UserPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             // The title of the awardees table is drawn at the start of the toolbar, so it
             // shares the row with the search field instead of taking a header row of its
-            // own. The hook is scoped to the relation manager: the rest of the panel keeps
-            // its default table headers.
+            // own. The hooks are scoped to the relation managers: the rest of the panel
+            // keeps its default table headers.
             ->renderHook(
                 TablesRenderHook::TOOLBAR_START,
                 fn (): View => view('filament.tables.relation-managers.awardees-heading'),
                 scopes: [
                     AwardAwardeesRelationManager::class,
                     DecreeAwardeesRelationManager::class,
+                ],
+            )
+            ->renderHook(
+                TablesRenderHook::TOOLBAR_START,
+                fn (): View => view('filament.tables.relation-managers.namesakes-heading'),
+                scopes: [
+                    NamesakesRelationManager::class,
                 ],
             )
             ->middleware([

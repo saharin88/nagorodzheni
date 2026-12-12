@@ -3,6 +3,7 @@
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
+use Illuminate\Database\QueryException;
 
 it('stores the decree and the award on the awardee record', function () {
     $decree = Decree::factory()->create();
@@ -81,11 +82,33 @@ it('stores the same person as a separate awardee per decree', function () {
         ->and($secondAwardee->decree->is($secondDecree))->toBeTrue();
 });
 
-it('deletes the awardees of a decree together with the decree', function () {
+it('refuses to delete a decree that still has awardees', function () {
     $decree = Decree::factory()->create();
     $awardee = Awardee::factory()->create(['decree_id' => $decree->getKey()]);
 
-    $decree->delete();
+    expect(fn () => $decree->delete())->toThrow(QueryException::class);
 
-    expect(Awardee::query()->whereKey($awardee->getKey())->exists())->toBeFalse();
+    expect(Decree::query()->whereKey($decree->getKey())->exists())->toBeTrue()
+        ->and(Awardee::query()->whereKey($awardee->getKey())->exists())->toBeTrue();
+});
+
+it('refuses to delete an award that still has awardees', function () {
+    $award = Award::factory()->create();
+    $awardee = Awardee::factory()->for($award, 'award')->create();
+
+    expect(fn () => $award->delete())->toThrow(QueryException::class);
+
+    expect(Award::query()->whereKey($award->getKey())->exists())->toBeTrue()
+        ->and(Awardee::query()->whereKey($awardee->getKey())->exists())->toBeTrue();
+});
+
+it('deletes a decree and an award that have no awardees', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    $decree->delete();
+    $award->delete();
+
+    expect(Decree::query()->whereKey($decree->getKey())->exists())->toBeFalse()
+        ->and(Award::query()->whereKey($award->getKey())->exists())->toBeFalse();
 });

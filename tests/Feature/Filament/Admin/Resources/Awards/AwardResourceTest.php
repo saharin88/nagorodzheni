@@ -148,6 +148,17 @@ it('deletes an award from the table', function () {
     expect(Award::query()->whereKey($award->getKey())->exists())->toBeFalse();
 });
 
+it('does not offer deleting an award that still has awardees', function () {
+    $award = Award::factory()->create();
+    Awardee::factory()->for($award, 'award')->create();
+
+    livewire(ListAwards::class)
+        ->assertCanSeeTableRecords([$award])
+        ->assertActionHidden(TestAction::make('delete')->table($award));
+
+    expect(Award::query()->whereKey($award->getKey())->exists())->toBeTrue();
+});
+
 it('counts the awardees of every award', function () {
     $award = Award::factory()->create();
     Awardee::factory()->count(2)->for($award, 'award')->create();

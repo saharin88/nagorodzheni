@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Awardees\Tables;
 
+use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Awardee;
 use Filament\Tables\Columns\TextColumn;
@@ -21,6 +22,7 @@ class AwardeesTable
             ->paginationMode(PaginationMode::Cursor)
             ->searchDebounce('750ms')
             ->defaultSort('full_name')
+            ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl('view', ['record' => $record]))
             ->columns(components: [
                 TextColumn::make('rank')
                     ->label(__('Rank'))
