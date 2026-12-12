@@ -129,13 +129,17 @@ class DecreesTable
                             "{$year}-01-01 00:00:00",
                             "{$year}-12-31 23:59:59",
                         ])
-                    )),
+                    ))
+                    ->native(false),
                 TernaryFilter::make('is_hero')
                     ->label(__('Hero of Ukraine title'))
-                    ->placeholder(__('All decrees')),
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
                 TernaryFilter::make('is_amendment')
                     ->label(__('Decrees with amendments'))
-                    ->placeholder(__('All decrees')),
+                    ->placeholder(__('All decrees'))
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
             ])
             ->recordActions([
                 ActionGroup::make([

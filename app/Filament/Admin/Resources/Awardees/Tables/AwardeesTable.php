@@ -19,6 +19,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -106,12 +107,10 @@ class AwardeesTable
                     ->multiple()
                     ->optionsLimit(limit: 10)
                     ->preload(),
-                SelectFilter::make('is_posthumous')
+                TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
-                    ->options([
-                        '1' => __('Yes'),
-                        '0' => __('No'),
-                    ]),
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
                 Filter::make('missing_nominative_name')
                     ->label(__('Missing nominative name'))
                     ->toggle()
