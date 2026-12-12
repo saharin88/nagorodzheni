@@ -5,15 +5,23 @@ namespace App\Services;
 use App\Contracts\UkrainianTransliterator as UkrainianTransliteratorContract;
 
 /**
- * Transliteration of Ukrainian into Latin script per ДСТУ 9112:2021.
+ * Transliteration of Ukrainian into Latin script per постанова Кабінету Міністрів
+ * України «Про впорядкування транслітерації українського алфавіту латиницею»
+ * № 55 від 27.01.2010.
  *
- * The standard transliterates some letters differently at the start of a word and
- * inside it ("Юрій" is "Yurii", while "Андрію" is "Andriiu"), drops the apostrophe
- * and the soft sign, and transliterates the sequence "зг" as one unit ("Згорани"
- * is "Zghorany"). The rules live in one place, so every caller transliterates the
- * same value identically.
+ * The resolution is the official way the state writes a Ukrainian name in Latin
+ * script, so the slugs follow it instead of a letter-by-letter mapping. Three of its
+ * rules cannot be expressed as a per-character table:
+ *
+ *  - the iotated letters (є, ї, й, ю, я) open a word with "y" and continue it with "i",
+ *    so "Юрій" is "Yurii" while "Андрію" is "Andriiu";
+ *  - the sequence "зг" is transliterated as one unit, so "Згорани" is "Zghorany" and
+ *    not "Zhorany";
+ *  - the soft sign and the apostrophe are not transliterated at all.
+ *
+ * The rules live in one place, so every caller transliterates the same value identically.
  */
-final class Dstu9112Transliterator implements UkrainianTransliteratorContract
+final class Resolution55Transliterator implements UkrainianTransliteratorContract
 {
     /**
      * Letters whose transliteration does not depend on the position in the word.
@@ -31,7 +39,7 @@ final class Dstu9112Transliterator implements UkrainianTransliteratorContract
     ];
 
     /**
-     * Letters that open a word, where the standard starts them with "y" or "i".
+     * Letters that open a word, where the resolution starts them with "y".
      *
      * @var array<string, string>
      */
@@ -40,7 +48,7 @@ final class Dstu9112Transliterator implements UkrainianTransliteratorContract
     ];
 
     /**
-     * The same letters inside a word, where the standard writes "i" instead of "y".
+     * The same letters inside a word, where the resolution writes "i" instead of "y".
      *
      * @var array<string, string>
      */
