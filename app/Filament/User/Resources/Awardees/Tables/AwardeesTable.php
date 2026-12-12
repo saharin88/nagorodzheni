@@ -8,6 +8,7 @@ use App\Models\Awardee;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -97,12 +98,11 @@ class AwardeesTable
                     ->multiple()
                     ->optionsLimit(limit: 10)
                     ->preload(),
-                SelectFilter::make('is_posthumous')
+                TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
-                    ->options([
-                        '1' => __('Yes'),
-                        '0' => __('No'),
-                    ]),
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
+
             ])
             ->filtersFormColumns(2);
     }
