@@ -168,6 +168,31 @@ it('lists only the awardees of the decree without mutation actions', function ()
         ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
 });
 
+it('opens the awardees table on the first page when the cursor is older than the sort order', function () {
+    $decree = Decree::factory()->create();
+    $awardee = Awardee::factory()->for($decree, 'decree')->create([
+        'full_name' => 'Шевченко Тарас Григорович',
+    ]);
+
+    // The cursor names the identifier only, as the cursors issued before the table
+    // started sorting by the name did, so the sort column it is applied to is missing.
+    $staleCursor = rtrim(strtr(base64_encode((string) json_encode([
+        'awardees.id' => 1,
+        '_pointsToNextItems' => true,
+    ])), '+/', '-_'), '=');
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ]);
+
+    $component
+        ->set('paginators.'.$component->instance()->getTablePaginationPageName(), $staleCursor)
+        ->loadTable()
+        ->assertOk()
+        ->assertCanSeeTableRecords([$awardee]);
+});
+
 it('filters the awardees of the decree by the award they received', function () {
     $decree = Decree::factory()->create();
     $award = Award::factory()->create(['name' => 'Герой України']);

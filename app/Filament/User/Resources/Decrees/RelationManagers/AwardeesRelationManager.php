@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Decrees\RelationManagers;
 
+use App\Filament\Concerns\RecoversFromStaleCursor;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\AwardResource;
 use App\Models\Award;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class AwardeesRelationManager extends RelationManager
 {
+    use RecoversFromStaleCursor;
     use RestrictsFileUploadsToSchemaComponents;
 
     protected static string $relationship = 'awardees';
@@ -54,17 +56,13 @@ class AwardeesRelationManager extends RelationManager
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
                     ->searchable()
-                    ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return match (strtolower($direction)) {
-                            'desc' => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI desc'),
-                            default => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI asc'),
-                        };
-                    }),
+                    ->sortable(),
                 TextColumn::make('full_name_nominative')
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')
                     ->searchable()
-                    ->sortable()
+                    // A cursor cannot resume a nullable column: the comparison the
+                    // next page needs would be made against NULL.
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('award.name')
                     ->label(__('Award'))
