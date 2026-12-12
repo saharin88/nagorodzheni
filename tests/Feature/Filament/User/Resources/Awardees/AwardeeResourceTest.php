@@ -43,6 +43,35 @@ it('filters the awardees by rank', function () {
         ->assertCanNotSeeTableRecords([$otherAwardee]);
 });
 
+it('opens the table on the first page when the cursor is older than the sort order', function () {
+    $awardee = Awardee::factory()->create(['full_name' => 'Шевченко Тарас Григорович']);
+
+    // The cursor names the identifier only, as the cursors issued before the table
+    // started sorting by the name did, so the sort column it is applied to is missing.
+    $staleCursor = rtrim(strtr(base64_encode((string) json_encode([
+        'awardees.id' => 1,
+        '_pointsToNextItems' => true,
+    ])), '+/', '-_'), '=');
+
+    livewire(ListAwardees::class)
+        ->set('paginators.page', $staleCursor)
+        ->loadTable()
+        ->assertOk()
+        ->assertCanSeeTableRecords([$awardee]);
+});
+
+it('offers no sort that the cursor pagination cannot resume', function () {
+    $table = livewire(ListAwardees::class)->instance()->getTable();
+
+    // The name is the column the table is ordered by, while the nominative form is
+    // nullable and the decree date lives in another table: a cursor cannot resume
+    // either of them, so neither column is offered as a sort.
+    expect($table->getColumn('full_name')->isSortable())->toBeTrue()
+        ->and($table->getColumn('rank')->isSortable())->toBeTrue()
+        ->and($table->getColumn('full_name_nominative')->isSortable())->toBeFalse()
+        ->and($table->getColumn('decree.date')->isSortable())->toBeFalse();
+});
+
 it('opens the awardee page with the award and the decree that conferred it', function () {
     $decree = Decree::factory()->create(['number' => '875/2026', 'date' => '2025-11-14']);
     $award = Award::factory()->create(['name' => 'орденом «За мужність» ІІІ ступеня']);

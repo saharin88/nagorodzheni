@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Awards\RelationManagers;
 
+use App\Filament\Concerns\RecoversFromStaleCursor;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\Pages\ViewAward;
 use App\Filament\User\Resources\Decrees\DecreeResource;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AwardeesRelationManager extends RelationManager
 {
+    use RecoversFromStaleCursor;
     use RestrictsFileUploadsToSchemaComponents;
 
     protected static string $relationship = 'awardees';
@@ -53,17 +55,13 @@ class AwardeesRelationManager extends RelationManager
                     ->label(__('Awardee full name'))
                     ->suffix(fn (Awardee $record): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
                     ->searchable()
-                    ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return match (strtolower($direction)) {
-                            'desc' => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI desc'),
-                            default => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI asc'),
-                        };
-                    }),
+                    ->sortable(),
                 TextColumn::make('full_name_nominative')
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')
                     ->searchable()
-                    ->sortable()
+                    // A cursor cannot resume a nullable column: the comparison the
+                    // next page needs would be made against NULL.
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('decree.number')
                     ->label(__('Decree number'))
@@ -74,7 +72,8 @@ class AwardeesRelationManager extends RelationManager
                 TextColumn::make('decree.date')
                     ->label(__('Decree date'))
                     ->alignCenter()
-                    ->sortable()
+                    // The date lives in another table, and a cursor cannot resume a
+                    // subquery: the table keeps the name order for this column.
                     ->date()
                     ->toggleable(),
             ])

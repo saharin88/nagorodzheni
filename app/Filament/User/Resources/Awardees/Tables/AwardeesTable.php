@@ -36,17 +36,13 @@ class AwardeesTable
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
                     ->searchable()
-                    ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return match (strtolower($direction)) {
-                            'desc' => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI desc'),
-                            default => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI asc'),
-                        };
-                    }),
+                    ->sortable(),
                 TextColumn::make('full_name_nominative')
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')
                     ->searchable()
-                    ->sortable()
+                    // A cursor cannot resume a nullable column: the comparison the
+                    // next page needs would be made against NULL.
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('award.name')
                     ->label(__('Award'))
@@ -64,7 +60,8 @@ class AwardeesTable
                 TextColumn::make('decree.date')
                     ->label(__('Decree date'))
                     ->alignCenter()
-                    ->sortable()
+                    // The date lives in another table, and a cursor cannot resume a
+                    // subquery: the table keeps the name order for this column.
                     ->date()
                     ->toggleable(),
             ])

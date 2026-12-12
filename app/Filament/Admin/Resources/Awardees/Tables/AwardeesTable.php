@@ -43,12 +43,7 @@ class AwardeesTable
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
                     ->searchable()
-                    ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return match (strtolower($direction)) {
-                            'desc' => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI desc'),
-                            default => $query->orderByRaw('full_name COLLATE UKRAINIAN_CI asc'),
-                        };
-                    }),
+                    ->sortable(),
                 TextColumn::make('full_name_nominative')
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')
