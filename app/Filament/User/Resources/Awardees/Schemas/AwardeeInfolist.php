@@ -24,7 +24,7 @@ class AwardeeInfolist
     {
         return $schema
             ->components([
-                Section::make()
+                Section::make(__('Excerpt from the decree'))
                     ->columnSpanFull()
                     ->inlineLabel()
                     ->components([

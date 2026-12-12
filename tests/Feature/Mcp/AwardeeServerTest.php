@@ -39,7 +39,7 @@ it('finds an awardee by any part of the name in any grammatical case', function 
 
     AwardeeServer::tool(SearchAwardeesTool::class, ['query' => $query])
         ->assertOk()
-        ->assertSee(['| Звання | ПІБ нагородженого | Нагорода | Номер указу | Дата указу |'])
+        ->assertSee(['| Звання/посада | ПІБ нагородженого | Нагорода | Номер указу | Дата указу |'])
         ->assertStructuredContentPath('total', 1)
         ->assertStructuredContentPath('returned', 1)
         ->assertStructuredContentPath('awardees.0.full_name', 'Антонюка Івана Олександровича')

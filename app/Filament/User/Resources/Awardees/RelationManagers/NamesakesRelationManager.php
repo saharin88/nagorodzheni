@@ -36,7 +36,7 @@ class NamesakesRelationManager extends RelationManager
      */
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
-        return __('Full namesakes');
+        return __('Matches by Full Name');
     }
 
     public function table(Table $table): Table

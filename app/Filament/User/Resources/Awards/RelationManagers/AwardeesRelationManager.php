@@ -12,7 +12,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -78,12 +78,10 @@ class AwardeesRelationManager extends RelationManager
                     ->toggleable(),
             ])
             ->filters([
-                SelectFilter::make('is_posthumous')
+                TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
-                    ->options([
-                        '1' => __('Yes'),
-                        '0' => __('No'),
-                    ]),
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
             ]);
     }
 

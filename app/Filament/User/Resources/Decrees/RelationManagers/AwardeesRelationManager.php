@@ -13,6 +13,7 @@ use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -80,13 +81,10 @@ class AwardeesRelationManager extends RelationManager
                     // A single-award decree has nothing to narrow down, so the filter
                     // would only take the space of the posthumous one.
                     ->visible(count($awardOptions) > 1),
-                SelectFilter::make('is_posthumous')
+                TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
-                    ->options([
-                        '1' => __('Yes'),
-                        '0' => __('No'),
-                    ])
-                    // A decree without posthumous awards can only be answered one way.
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false)
                     ->visible($hasPosthumousAwardees),
             ]);
     }

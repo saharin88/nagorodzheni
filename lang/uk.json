@@ -60,7 +60,6 @@
     "Fill nominative name": "Заповнити ПІБ у називному відмінку",
     "Fill nominative names": "Заповнити ПІБ у називному відмінку",
     "Full name equals nominative": "ПІБ збігається з називним відмінком",
-    "Full namesakes": "Повні тезки",
     "Hero of Ukraine decrees marked: :count": "Позначено указів про присвоєння звання Герой України: :count",
     "Hero of Ukraine title": "Звання Герой України",
     "Honorary title descriptions skipped: :count (the registry keeps every honorary title under the «почесне звання» award)": "Описів почесних звань пропущено: :count (реєстр зберігає всі почесні звання під нагородою «почесне звання України»)",
@@ -93,7 +92,7 @@
     "Posthumous": "Посмертно",
     "Prize awarded: :award": "Присуджена :award",
     "Process started": "Обробку розпочато",
-    "Rank": "Звання",
+    "Rank": "Звання/посада",
     "Read the": "Прочитайте",
     "Run synchronization of decrees and awardees now?": "Запустити синхронізацію указів і нагороджених зараз?",
     "Run nominative names inflection for selected awardees where this field is empty?": "Запустити відмінювання у називний відмінок для вибраних нагороджених, де це поле порожнє?",
@@ -220,5 +219,7 @@
     "Data from published decrees since :date": "Дані опублікованих указів із :date",
     "Total awarded": "Всього нагороджено",
     ":entity: checked :checked, to update :updated": ":entity: перевірено :checked, до оновлення :updated",
-    ":entity: checked :checked, updated :updated": ":entity: перевірено :checked, оновлено :updated"
+    ":entity: checked :checked, updated :updated": ":entity: перевірено :checked, оновлено :updated",
+    "Excerpt from the decree": "Витяг з указу",
+    "Matches by Full Name": "Збіги за ПІБ"
 }

@@ -89,6 +89,7 @@ it('opens the awardee page with the award and the decree that conferred it', fun
         // the nominative form, with the decree wording as its fallback.
         ->assertSee('Шевченка Тараса Григоровича')
         ->assertSee('Шевченко Тарас Григорович')
+        ->assertSee('Витяг з указу')
         ->assertSee('орденом «За мужність» ІІІ ступеня')
         ->assertSee('875/2026')
         ->assertSee('14.11.2025');
@@ -170,7 +171,7 @@ it('lists the other award records that carry the same full name', function () {
         'pageClass' => ViewAwardee::class,
     ])
         ->assertOk()
-        ->assertSee('Повні тезки')
+        ->assertSee('Збіги за ПІБ')
         ->assertSee($namesake->rank)
         ->assertSee(AwardResource::getUrl('view', ['record' => $otherAward]))
         ->assertSee(DecreeResource::getUrl('view', ['record' => $otherDecree]))
