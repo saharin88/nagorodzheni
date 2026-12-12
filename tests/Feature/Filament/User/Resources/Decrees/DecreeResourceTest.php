@@ -60,7 +60,7 @@ it('links a decree in the table to its view page', function () {
     $decree = Decree::factory()->create(['number' => '875/2026']);
 
     expect(DecreeResource::getUrl('view', ['record' => $decree]))
-        ->toEndWith('/decrees/875-2026');
+        ->toEndWith('/'.DecreeResource::getSlug().'/875-2026');
 
     livewire(ListDecrees::class)
         ->loadTable()
@@ -89,7 +89,7 @@ it('opens the decree page with its details for the visitors', function () {
         'url' => 'https://www.president.gov.ua/documents/8752025-50123',
     ]);
 
-    $this->get('/decrees/875-2026')
+    $this->get(DecreeResource::getUrl('view', ['record' => $decree]))
         ->assertOk()
         ->assertSee('875/2026')
         ->assertSee('14.11.2025')
@@ -132,7 +132,7 @@ it('drops the repeated number when every awardee of the decree is posthumous', f
 it('does not resolve a decree by its identifier', function () {
     $decree = Decree::factory()->create(['number' => '875/2026']);
 
-    $this->get("/decrees/{$decree->getKey()}")->assertNotFound();
+    $this->get('/'.DecreeResource::getSlug()."/{$decree->getKey()}")->assertNotFound();
 });
 
 it('shows the decree details and the awardees relation manager on the view page', function () {
@@ -322,7 +322,7 @@ it('offers the posthumous filter when the decree awards someone posthumously', f
 it('returns not found for non-canonical decree url segments', function (string $segment) {
     Decree::factory()->create(['number' => '875/2026']);
 
-    $this->get("/decrees/{$segment}")->assertNotFound();
+    $this->get('/'.DecreeResource::getSlug()."/{$segment}")->assertNotFound();
 })->with([
     'raw slash' => '875/2026',
     'leading zero' => '0875-2026',
@@ -334,7 +334,7 @@ it('returns not found for non-canonical decree url segments', function (string $
 it('resolves decrees with single-digit and four-digit ordinal numbers', function (string $number, string $slug) {
     Decree::factory()->create(['number' => $number]);
 
-    $this->get("/decrees/{$slug}")
+    $this->get('/'.DecreeResource::getSlug()."/{$slug}")
         ->assertOk()
         ->assertSee($number);
 })->with([

@@ -81,7 +81,7 @@ it('opens the awardee page with the award and the decree that conferred it', fun
         'rank' => 'солдата',
     ]);
 
-    $this->get('/awardees/'.$awardee->getRouteKey())
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
         ->assertOk()
         ->assertSee('солдата')
         // The card shows the name as the decree writes it: the nominative form is
@@ -264,11 +264,11 @@ it('addresses the awardee page by the transliterated slug', function () {
 
     expect($awardee->slug)->toBe('ganzha-ivan-petrovych');
 
-    $this->get('/awardees/ganzha-ivan-petrovych')->assertOk();
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))->assertOk();
 });
 
 it('does not resolve an awardee by the sequential identifier', function () {
     $awardee = Awardee::factory()->create(['full_name' => 'Шевченко Тарас Григорович']);
 
-    $this->get('/awardees/'.$awardee->getKey())->assertNotFound();
+    $this->get('/'.AwardeeResource::getSlug()."/{$awardee->getKey()}")->assertNotFound();
 });

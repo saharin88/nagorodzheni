@@ -23,6 +23,8 @@ class DecreeResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'number';
 
+    protected static ?string $slug = 'ukazy';
+
     public static function getNavigationLabel(): string
     {
         return __('Decrees');

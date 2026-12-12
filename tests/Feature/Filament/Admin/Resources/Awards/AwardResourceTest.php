@@ -189,7 +189,7 @@ it('links the awardees count to the awardee list filtered by the award', functio
     $url = urldecode(AwardeeResource::getFilteredIndexUrl(['award' => [$award->getKey()]]));
 
     expect($url)
-        ->toContain('/admin/awardees')
+        ->toContain('/'.AwardeeResource::getSlug())
         ->toContain('filters[award][values][0]='.$award->getKey());
 });
 

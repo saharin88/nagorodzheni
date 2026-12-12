@@ -25,6 +25,8 @@ class AwardeeResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'full_name';
 
+    protected static ?string $slug = 'nahorodzheno';
+
     public static function getNavigationLabel(): string
     {
         return __('Awardees');
@@ -32,12 +34,12 @@ class AwardeeResource extends Resource
 
     public static function getModelLabel(): string
     {
-        return __('Awardee');
+        return __('Awarded');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('Awardees');
+        return __('Awarded');
     }
 
     public static function table(Table $table): Table

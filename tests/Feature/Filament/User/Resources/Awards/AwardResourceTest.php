@@ -38,8 +38,8 @@ it('links the awardee count to the awardee list of the user panel', function () 
         ->assertTableColumnStateSet('awardees_count', 1, $award);
 
     expect(urldecode(AwardeeResource::getFilteredIndexUrl(['award' => [$award->getKey()]])))
-        ->toContain('/awardees')
-        ->not->toContain('/admin');
+        ->toContain('/'.AwardeeResource::getSlug())
+        ->not->toContain('/'.Filament::getPanel('admin')->getPath());
 });
 
 it('sorts the awards by their sort position', function () {
@@ -81,7 +81,7 @@ it('opens the award page for the visitors', function () {
 
     expect($award->getRouteKey())->toBe('heroi-ukrainy');
 
-    $this->get('/awards/heroi-ukrainy')
+    $this->get(AwardResource::getUrl('view', ['record' => $award]))
         ->assertOk()
         ->assertSee('Герой України')
         ->assertSee('Дата заснування')
@@ -104,7 +104,7 @@ it('hides the awardee list when nobody has been awarded yet', function () {
 it('does not resolve an award by its identifier', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
 
-    $this->get("/awards/{$award->getKey()}")->assertNotFound();
+    $this->get('/'.AwardResource::getSlug()."/{$award->getKey()}")->assertNotFound();
 });
 
 it('links an award in the table to its slug page', function () {
@@ -255,7 +255,7 @@ it('collapses the legislation section on the award page', function () {
         'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
     ]);
 
-    $this->get('/awards/'.$award->getRouteKey())
+    $this->get(AwardResource::getUrl('view', ['record' => $award]))
         ->assertOk()
         ->assertSee('Положення')
         ->assertSee('fi-collapsible', false);

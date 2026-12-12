@@ -23,7 +23,7 @@ class AwardResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    // protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTrophy;
+    protected static ?string $slug = 'nahorody';
 
     public static function getNavigationLabel(): string
     {

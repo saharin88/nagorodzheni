@@ -1,7 +1,11 @@
 <?php
 
+use App\Filament\Admin\Resources\Awards\AwardResource as AdminAwardResource;
+use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awardees\Pages\ListAwardees;
+use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Awards\Pages\ListAwards;
+use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Filament\User\Resources\Decrees\Pages\ListDecrees;
 use App\Models\Award;
 use App\Models\Awardee;
@@ -21,13 +25,13 @@ beforeEach(function () {
 it('serves the user panel dashboard from the project root', function () {
     $this->get('/')
         ->assertOk()
-        ->assertSee(route('filament.user.resources.awards.index'));
+        ->assertSee(AwardResource::getUrl('index'));
 });
 
 it('opens every list page without authentication', function () {
-    $this->get('/awards')->assertOk()->assertSeeLivewire(ListAwards::class);
-    $this->get('/decrees')->assertOk()->assertSeeLivewire(ListDecrees::class);
-    $this->get('/awardees')->assertOk()->assertSeeLivewire(ListAwardees::class);
+    $this->get(AwardResource::getUrl('index'))->assertOk()->assertSeeLivewire(ListAwards::class);
+    $this->get(DecreeResource::getUrl('index'))->assertOk()->assertSeeLivewire(ListDecrees::class);
+    $this->get(AwardeeResource::getUrl('index'))->assertOk()->assertSeeLivewire(ListAwardees::class);
 });
 
 it('defers the table loading on every list page', function () {
@@ -35,9 +39,9 @@ it('defers the table loading on every list page', function () {
     $decree = Decree::factory()->create(['number' => '875/2026']);
     $awardee = Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create();
 
-    $this->get('/awards')->assertDontSee($award->name);
-    $this->get('/decrees')->assertDontSee($decree->number);
-    $this->get('/awardees')->assertDontSee($awardee->full_name);
+    $this->get(AwardResource::getUrl('index'))->assertDontSee($award->name);
+    $this->get(DecreeResource::getUrl('index'))->assertDontSee($decree->number);
+    $this->get(AwardeeResource::getUrl('index'))->assertDontSee($awardee->full_name);
 });
 
 it('shows the records of every list page once the table is loaded', function () {
@@ -98,5 +102,8 @@ it('serves every resource registered in the public panel read-only', function ()
 });
 
 it('keeps the admin panel behind authentication', function () {
-    $this->get('/admin/awards')->assertRedirect('/admin/login');
+    $admin = Filament::getPanel('admin');
+
+    $this->get(AdminAwardResource::getUrl('index', panel: 'admin'))
+        ->assertRedirect((string) $admin->getLoginUrl());
 });

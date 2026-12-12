@@ -26,6 +26,8 @@ class Information extends Page
 
     protected static ?int $navigationSort = 100;
 
+    protected static ?string $slug = 'informatsiia';
+
     /**
      * Whether the visitor has asked to see the contact address.
      *

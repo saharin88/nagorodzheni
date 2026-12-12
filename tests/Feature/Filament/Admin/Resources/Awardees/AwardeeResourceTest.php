@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Filament\Admin\Resources\Awardees\Pages\ListAwardees;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
@@ -170,8 +171,10 @@ it('validates awardee form fields on create', function () {
 it('does not register separate create and edit pages', function () {
     $awardee = Awardee::factory()->create();
 
-    $this->get('/admin/awardees/create')->assertNotFound();
-    $this->get("/admin/awardees/{$awardee->getKey()}/edit")->assertNotFound();
+    $index = AwardeeResource::getUrl('index', isAbsolute: false);
+
+    $this->get($index.'/create')->assertNotFound();
+    $this->get($index."/{$awardee->getKey()}/edit")->assertNotFound();
 });
 
 it('edits an awardee from the modal table action', function () {
