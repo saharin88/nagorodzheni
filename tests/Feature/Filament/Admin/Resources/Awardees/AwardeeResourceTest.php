@@ -13,6 +13,7 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 use function Pest\Livewire\livewire;
 
@@ -79,6 +80,16 @@ it('offers the distinct ranks of the awardees as rank filter options', function 
         ->assertTableFilterExists('rank', fn (SelectFilter $filter): bool => $filter->getOptions() === [
             'капітан' => 'капітан',
             'майор' => 'майор',
+        ]);
+});
+
+it('shortens the rank filter label while keeping the full rank as the option value', function () {
+    $rank = str_repeat('радника ', 40); // 320 characters
+    Awardee::factory()->create(['rank' => $rank]);
+
+    livewire(ListAwardees::class)
+        ->assertTableFilterExists('rank', fn (SelectFilter $filter): bool => $filter->getOptions() === [
+            $rank => Str::limit($rank, 60),
         ]);
 });
 
@@ -150,6 +161,23 @@ it('creates an awardee from the form', function () {
         'decree_id' => $decree->getKey(),
         'award_id' => $award->getKey(),
     ]);
+});
+
+it('accepts a rank longer than the former 255-character limit', function () {
+    $decree = Decree::factory()->create(['number' => '123/2026']);
+    $award = Award::factory()->create(['name' => 'Герой України']);
+    $rank = str_repeat('радника ', 40); // 320 characters
+
+    livewire(ListAwardees::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.full_name', 'Сидоренко Сидір Сидорович')
+        ->set('mountedActions.0.data.rank', $rank)
+        ->set('mountedActions.0.data.decree_id', $decree->getKey())
+        ->set('mountedActions.0.data.award_id', $award->getKey())
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Awardee::query()->sole()->rank)->toBe($rank);
 });
 
 it('validates awardee form fields on create', function () {
@@ -317,4 +345,18 @@ it('requires an award to change the award of the selected awardees', function ()
         ]);
 
     expect($awardee->refresh()->award_id)->toBe($heroAward->getKey());
+});
+
+it('rejects a rank longer than the 500-character column', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    livewire(ListAwardees::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.full_name', 'Сидоренко Сидір Сидорович')
+        ->set('mountedActions.0.data.rank', str_repeat('а', 501))
+        ->set('mountedActions.0.data.decree_id', $decree->getKey())
+        ->set('mountedActions.0.data.award_id', $award->getKey())
+        ->callMountedAction()
+        ->assertHasFormErrors(['rank' => 'max']);
 });

@@ -184,7 +184,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
                 'contain-rule' => 'contains',
                 's-text' => $searchText,
                 'date-from' => now()->subMonthNoOverflow()->format('d-m-Y'),
-                // 'date-to' => '20-05-2019', // date('d-m-Y'),
+                // 'date-to' => '01-04-2019', // date('d-m-Y'),
                 // 'order' => 'desc',
                 // 'page' => '4',
             ]),

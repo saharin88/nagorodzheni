@@ -4,6 +4,14 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * The award records: who received which award under which decree.
+ *
+ * The columns and indexes that later migrations added live here as well: the
+ * database is shipped as a whole by a single developer, so the schema stays one
+ * readable definition per table instead of a replay of every change that led to
+ * it.
+ */
 return new class extends Migration
 {
     /**
@@ -23,15 +31,36 @@ return new class extends Migration
             $table->foreignId('award_id')
                 ->constrained()
                 ->restrictOnDelete();
-            $table->string('full_name');
+            // The Ukrainian collation is registered by AppServiceProvider as a PHP
+            // callback over Collator('uk_UA'), because SQLite ships only BINARY,
+            // NOCASE and RTRIM. It applies to both the column and its B-tree keys,
+            // so the code-point order no longer puts "І..." before "А...".
+            $table->string('full_name')->collation('UKRAINIAN_CI');
+            $table->string('full_name_nominative')->nullable();
+            // A decree states the position, the title and the organisation in one
+            // phrase, and the parser joins several phrases when the same person is
+            // listed more than once, so the column is wider than a name. It keeps
+            // its index: the rank filter groups by it and both awardee tables sort
+            // by it.
+            $table->string('rank', 500)->collation('UKRAINIAN_CI')->index();
+            $table->boolean('is_posthumous')->default(false);
             // The public awardee page is addressed by this value instead of the
             // sequential identifier, so that an address does not tell how many records
             // the registry holds. It is transliterated from the full name per
             // ДСТУ 9112:2021 once, when the record is created, and then kept.
             $table->string('slug')->unique();
-            $table->string('rank')->index();
-            $table->boolean('is_posthumous')->default(false);
             $table->timestamps();
+
+            // The decree index serves the restriction check of the foreign key and
+            // the relation lookups; the full-name index backs the Ukrainian order
+            // the tables and the cursor pagination compare by.
+            $table->index('decree_id');
+            $table->index('full_name');
+
+            // The lists, the filters and the counters all narrow the awardees down
+            // by decree, award and posthumous marker at once.
+            $table->index(['decree_id', 'award_id', 'is_posthumous'], 'awardees_decree_award_posthumous_index');
+            $table->index(['award_id', 'is_posthumous'], 'awardees_award_posthumous_index');
         });
     }
 

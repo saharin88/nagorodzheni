@@ -4,6 +4,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * The links between a decree that amends and the decrees it amends.
+ *
+ * The `decrees.is_amendment` flag that used to be added by the same migration is
+ * declared in the create-decrees migration now.
+ */
 return new class extends Migration
 {
     /**
@@ -11,10 +17,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('decrees', function (Blueprint $table) {
-            $table->boolean('is_amendment')->default(false)->index();
-        });
-
         Schema::create('decree_amendments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('amending_decree_id')
@@ -44,10 +46,5 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('decree_amendments');
-
-        Schema::table('decrees', function (Blueprint $table) {
-            $table->dropIndex(['is_amendment']);
-            $table->dropColumn('is_amendment');
-        });
     }
 };

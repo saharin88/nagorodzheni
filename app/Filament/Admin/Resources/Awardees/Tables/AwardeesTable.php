@@ -23,6 +23,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class AwardeesTable
 {
@@ -81,6 +82,10 @@ class AwardeesTable
                         ->groupBy('rank')
                         ->orderByDesc('rank_count')
                         ->pluck('rank', 'rank')
+                        // The rank is free-form text, so a full phrase would widen
+                        // the dropdown. Only the label is shortened; the option value
+                        // stays the exact rank the filter compares.
+                        ->map(fn (string $rank): string => Str::limit($rank, 60))
                         ->toArray()
                     )
                     ->optionsLimit(limit: 10)
