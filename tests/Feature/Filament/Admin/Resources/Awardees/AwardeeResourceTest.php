@@ -119,25 +119,35 @@ it('filters awardees by decree number', function () {
         ->assertCanNotSeeTableRecords([$secondAwardee]);
 });
 
-it('lists award names and decree numbers in the filter options', function () {
-    $award = Award::factory()->create(['name' => 'Герой України']);
-    $otherAward = Award::factory()->create(['name' => 'Орден Богдана Хмельницького']);
-    $olderDecree = Decree::factory()->create(['number' => '123/2026', 'date' => '2026-01-15']);
-    $newerDecree = Decree::factory()->create(['number' => '456/2026', 'date' => '2026-02-15']);
+it('filters awardees by the year of the award', function () {
+    $firstDecree = Decree::factory()->create(['date' => '2024-05-10']);
+    $secondDecree = Decree::factory()->create(['date' => '2025-11-14']);
+    $thirdDecree = Decree::factory()->create(['date' => '2023-01-01']);
 
-    $awardeeInOlderDecree = Awardee::factory()->for($award, 'award')->for($olderDecree, 'decree')->create();
-    $awardeeInNewerDecree = Awardee::factory()->for($otherAward, 'award')->for($newerDecree, 'decree')->create();
+    $firstAwardee = Awardee::factory()->for($firstDecree, 'decree')->create();
+    $secondAwardee = Awardee::factory()->for($secondDecree, 'decree')->create();
+    $thirdAwardee = Awardee::factory()->for($thirdDecree, 'decree')->create();
 
     livewire(ListAwardees::class)
-        ->assertTableFilterExists('award')
-        ->assertTableFilterExists('decree')
-        ->filterTable('award', $award->getKey())
-        ->assertCanSeeTableRecords([$awardeeInOlderDecree])
-        ->assertCanNotSeeTableRecords([$awardeeInNewerDecree])
-        ->resetTableFilters()
-        ->filterTable('decree', $newerDecree->getKey())
-        ->assertCanSeeTableRecords([$awardeeInNewerDecree])
-        ->assertCanNotSeeTableRecords([$awardeeInOlderDecree]);
+        ->filterTable('decree_year', ['2025', '2024'])
+        ->assertCanSeeTableRecords([$firstAwardee, $secondAwardee])
+        ->assertCanNotSeeTableRecords([$thirdAwardee]);
+});
+
+it('offers the years of the decrees with awardees as the year filter options', function () {
+    $decree = Decree::factory()->create(['date' => '2024-05-10']);
+    $rewardingDecree = Decree::factory()->create(['date' => '2025-11-14']);
+    // A decree without awardees must not offer a year that leads to an empty list.
+    Decree::factory()->create(['date' => '2023-01-01']);
+
+    Awardee::factory()->for($decree, 'decree')->create();
+    Awardee::factory()->for($rewardingDecree, 'decree')->create();
+
+    livewire(ListAwardees::class)
+        ->assertTableFilterExists('decree_year', fn (SelectFilter $filter): bool => $filter->getOptions() === [
+            '2025' => '2025',
+            '2024' => '2024',
+        ]);
 });
 
 it('creates an awardee from the form', function () {

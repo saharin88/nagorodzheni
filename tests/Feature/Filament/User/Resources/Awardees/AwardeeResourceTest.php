@@ -11,6 +11,7 @@ use App\Models\Awardee;
 use App\Models\Decree;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Tables\Filters\SelectFilter;
 
 use function Pest\Livewire\livewire;
 
@@ -41,6 +42,39 @@ it('filters the awardees by rank', function () {
         ->filterTable('rank', ['капітана'])
         ->assertCanSeeTableRecords([$awardee])
         ->assertCanNotSeeTableRecords([$otherAwardee]);
+});
+
+it('filters the awardees by the year of the award', function () {
+    $firstDecree = Decree::factory()->create(['date' => '2024-05-10']);
+    $secondDecree = Decree::factory()->create(['date' => '2025-11-14']);
+    $thirdDecree = Decree::factory()->create(['date' => '2023-01-01']);
+
+    $firstAwardee = Awardee::factory()->for($firstDecree, 'decree')->create();
+    $secondAwardee = Awardee::factory()->for($secondDecree, 'decree')->create();
+    $thirdAwardee = Awardee::factory()->for($thirdDecree, 'decree')->create();
+
+    livewire(ListAwardees::class)
+        ->loadTable()
+        ->filterTable('decree_year', ['2025', '2024'])
+        ->assertCanSeeTableRecords([$firstAwardee, $secondAwardee])
+        ->assertCanNotSeeTableRecords([$thirdAwardee]);
+});
+
+it('offers the years of the decrees with awardees as the year filter options', function () {
+    $decree = Decree::factory()->create(['date' => '2024-05-10']);
+    $rewardingDecree = Decree::factory()->create(['date' => '2025-11-14']);
+    // A decree without awardees must not offer a year that leads to an empty list.
+    Decree::factory()->create(['date' => '2023-01-01']);
+
+    Awardee::factory()->for($decree, 'decree')->create();
+    Awardee::factory()->for($rewardingDecree, 'decree')->create();
+
+    livewire(ListAwardees::class)
+        ->loadTable()
+        ->assertTableFilterExists('decree_year', fn (SelectFilter $filter): bool => $filter->getOptions() === [
+            '2025' => '2025',
+            '2024' => '2024',
+        ]);
 });
 
 it('opens the table on the first page when the cursor is older than the sort order', function () {

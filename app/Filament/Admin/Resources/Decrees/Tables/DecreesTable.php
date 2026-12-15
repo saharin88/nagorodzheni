@@ -127,24 +127,28 @@ class DecreesTable
             ->filters([
                 SelectFilter::make('decree_year')
                     ->label(__('Year'))
+                    ->multiple()
                     ->options(fn (): array => Decree::query()
                         ->whereNotNull('date')
-                        ->selectRaw(match (DB::connection()->getDriverName()) {
-                            'sqlite' => "strftime('%Y', date) as year",
-                            'pgsql' => "to_char(date, 'YYYY') as year",
-                            default => 'YEAR(date) as year',
-                        })
+                        // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+                        ->selectRaw(Decree::dateYearExpression().' as year')
                         ->distinct()
                         ->orderByDesc('year')
                         ->pluck('year', 'year')
                         ->toArray()
                     )
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
-                        $data['value'],
-                        fn (Builder $query, $year): Builder => $query->whereBetween('date', [
-                            "{$year}-01-01 00:00:00",
-                            "{$year}-12-31 23:59:59",
-                        ])
+                        $data['values'] ?? [],
+                        fn (Builder $query, array $years): Builder => $query->where(
+                            function (Builder $query) use ($years): void {
+                                foreach ($years as $year) {
+                                    $query->orWhereBetween('date', [
+                                        "{$year}-01-01 00:00:00",
+                                        "{$year}-12-31 23:59:59",
+                                    ]);
+                                }
+                            }
+                        )
                     ))
                     ->native(false),
                 TernaryFilter::make('is_hero')

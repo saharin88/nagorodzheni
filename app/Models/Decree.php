@@ -192,6 +192,18 @@ class Decree extends Model
     }
 
     /**
+     * Build the SQL expression that reads the year out of the date column.
+     */
+    public static function dateYearExpression(string $column = 'date'): string
+    {
+        return match (DB::connection()->getDriverName()) {
+            'sqlite' => "strftime('%Y', {$column})",
+            'pgsql' => "to_char({$column}, 'YYYY')",
+            default => "YEAR({$column})",
+        };
+    }
+
+    /**
      * Build the SQL expression that reads the year out of the number column.
      *
      * The column is a string ("997/2026"), so the parts are only comparable numerically

@@ -5,6 +5,7 @@ namespace App\Filament\User\Resources\Awardees\Tables;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Awardee;
+use App\Models\Decree;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
@@ -100,6 +101,38 @@ class AwardeesTable
                     ->multiple()
                     ->optionsLimit(limit: 10)
                     ->preload(),
+                SelectFilter::make('decree_year')
+                    ->label(__('Year'))
+                    ->multiple()
+                    // Only the years that actually have awardees are offered, so a year of a
+                    // decree that was never imported cannot lead to an empty list.
+                    ->options(fn (): array => Decree::query()
+                        ->whereHas('awardees')
+                        ->whereNotNull('date')
+                        // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+                        ->selectRaw(Decree::dateYearExpression().' as year')
+                        ->distinct()
+                        ->orderByDesc('year')
+                        ->pluck('year', 'year')
+                        ->toArray()
+                    )
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['values'] ?? [],
+                        fn (Builder $query, array $years): Builder => $query->whereHas(
+                            'decree',
+                            fn (Builder $query): Builder => $query->where(
+                                function (Builder $query) use ($years): void {
+                                    foreach ($years as $year) {
+                                        $query->orWhereBetween('date', [
+                                            "{$year}-01-01 00:00:00",
+                                            "{$year}-12-31 23:59:59",
+                                        ]);
+                                    }
+                                }
+                            )
+                        )
+                    ))
+                    ->native(false),
                 TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))
