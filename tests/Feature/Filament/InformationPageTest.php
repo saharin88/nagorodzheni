@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\User\Pages\Information;
+use Illuminate\Support\Facades\Storage;
 
 use function Pest\Livewire\livewire;
 
@@ -9,6 +10,7 @@ it('renders the information page of the public panel', function () {
         ->assertOk()
         ->assertSee(__('Information'))
         ->assertSee(__('Contact'))
+        ->assertSee(__('Law of Ukraine "On State Awards of Ukraine"'))
         ->assertSee(__('MCP server'))
         ->assertSee((string) config('mcp.web_path'), false)
         ->assertSee('search_awardees')
@@ -51,4 +53,20 @@ it('hides the reveal button when the contact address is not configured', functio
         ->assertOk()
         ->assertDontSee(__('Show contact email'))
         ->assertDontSee('not-an-address', false);
+});
+it('shows the law PDF and its official address in a collapsed section', function () {
+    $html = $this->get(Information::getUrl())->assertOk()->getContent();
+
+    expect($html)
+        ->toContain(Information::LAW_OFFICIAL_URL)
+        ->toContain(Storage::disk('public')->url('awards/legislation/'.Information::LAW_PDF_FILENAME))
+        ->toContain('fi-collapsible')
+        ->toContain('x-cloak');
+});
+it('starts with every section collapsed', function () {
+    $html = $this->get(Information::getUrl())->assertOk()->getContent();
+    preg_match_all('/<section[^>]*\bfi-collapsible\b/', $html, $collapsibleSections);
+
+    expect($collapsibleSections[0])->toHaveCount(3);
+    expect(substr_count($html, 'aria-expanded="false"'))->toBeGreaterThanOrEqual(3);
 });

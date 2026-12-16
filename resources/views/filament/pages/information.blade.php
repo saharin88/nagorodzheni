@@ -5,6 +5,7 @@
     $mcpClientConfiguration = $this->getMcpClientConfiguration();
     $mcpPromptName = $this->getMcpPromptName();
     $examplePrompt = __('Find all the awards of Vasyl Ivanovych Petrenko with the decree numbers; if the registry has several namesakes, show each of them separately.');
+    $lawHeading = __('Law of Ukraine "On State Awards of Ukraine"');
 @endphp
 
 <x-filament-panels::page>
@@ -34,7 +35,11 @@
         }"
         class="space-y-6"
     >
-        <x-filament::section :heading="__('Contact')">
+        <x-filament::section
+            :heading="__('Contact')"
+            collapsible
+            collapsed
+        >
             <div class="max-w-3xl space-y-3 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
                 <p>{{ __('Write to the address below about a data error, a missing person or decree, a wrong award, a technical problem, a suggestion or a cooperation offer.') }}</p>
                 <p>{{ __('When you report a data error, add the page address and the decree number — this makes the check much faster.') }}</p>
@@ -108,7 +113,24 @@
             </p>
         </x-filament::section>
 
-        <x-filament::section :heading="__('MCP server')">
+        <x-filament::section
+            :heading="$lawHeading"
+            :description="__('The full text of the law on state awards: the list of awards, their status and the procedure for awarding.')"
+            :icon="\Filament\Support\Icons\Heroicon::OutlinedDocumentText"
+            collapsible
+            collapsed
+        >
+            <x-legislation-document
+                :pdf-url="$this->getLawPdfUrl()"
+                :official-url="$this->getLawOfficialUrl()"
+            />
+        </x-filament::section>
+
+        <x-filament::section
+            :heading="__('MCP server')"
+            collapsible
+            collapsed
+        >
             <div class="max-w-3xl space-y-3 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
                 <p>{{ __('The registry data is also available to artificial intelligence clients through the Model Context Protocol (MCP). The server is public and read-only: neither a key nor registration is needed.') }}</p>
             </div>
@@ -244,4 +266,3 @@
         </x-filament::section>
     </div>
 </x-filament-panels::page>
-

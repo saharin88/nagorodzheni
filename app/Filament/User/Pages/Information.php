@@ -2,15 +2,17 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Models\Award;
 use Filament\Pages\Page;
 use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Static information page of the public panel.
  *
- * It publishes the contact address for corrections and suggestions, and it
- * documents the public MCP server: endpoint, tools, reusable prompt and a ready
- * client configuration.
+ * It publishes the contact address for corrections and suggestions, the law on
+ * state awards, and it documents the public MCP server: endpoint, tools,
+ * reusable prompt and a ready client configuration.
  *
  * The contact address is not part of the page source: the panel is a Livewire
  * component, so the address is rendered only after the visitor presses the
@@ -27,6 +29,19 @@ class Information extends Page
     protected static ?int $navigationSort = 100;
 
     protected static ?string $slug = 'informatsiia';
+
+    /**
+     * The file name of the law on state awards on the legislation disk.
+     *
+     * The name follows the format Filament gives an uploaded file, so the law
+     * lives next to the statutes and regulations of the awards.
+     */
+    public const string LAW_PDF_FILENAME = 'FnuH9UL9YMbAVOqxH88lqBOuA5JMhf9QPhF0z0li.pdf';
+
+    /**
+     * The address of the law on the Verkhovna Rada website.
+     */
+    public const string LAW_OFFICIAL_URL = 'https://zakon.rada.gov.ua/laws/show/1549-14';
 
     /**
      * Whether the visitor has asked to see the contact address.
@@ -49,7 +64,7 @@ class Information extends Page
 
     public function getSubheading(): ?string
     {
-        return __('The contact address for corrections and suggestions, and access for AI clients through MCP.');
+        return __('The contact address for corrections and suggestions, the text of the law on state awards, and access for AI clients through MCP.');
     }
 
     public function revealContactEmail(): void
@@ -90,6 +105,23 @@ class Information extends Page
         }
 
         return $characterCodes;
+    }
+
+    /**
+     * The public URL of the local PDF of the law on state awards.
+     */
+    public function getLawPdfUrl(): string
+    {
+        return Storage::disk(Award::LEGISLATION_DISK)
+            ->url(Award::LEGISLATION_DIRECTORY.'/'.self::LAW_PDF_FILENAME);
+    }
+
+    /**
+     * The official address of the law on the Verkhovna Rada website.
+     */
+    public function getLawOfficialUrl(): string
+    {
+        return self::LAW_OFFICIAL_URL;
     }
 
     /**
