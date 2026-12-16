@@ -34,6 +34,22 @@ function decreeFixtureWithout(string $fileName, string $pattern, string $replace
     return $html;
 }
 
+/**
+ * Serve a decree about the prizes of the President for young scientists as a state prize decree.
+ *
+ * Those decrees are not about state awards, so the parser rejects them, while the body of
+ * their pages carries the prize structures the parser has to read, so the prize tests use
+ * them under the description of a state prize.
+ */
+function statePrizeFixture(string $fileName, string $youngScientistsDescription): string
+{
+    return str_replace(
+        $youngScientistsDescription,
+        'Про присудження Державної премії України в галузі науки і техніки',
+        decreeFixture($fileName),
+    );
+}
+
 it('parses the decree number and date from the decree page', function () {
     $url = decreeUrl('8752026-61465');
 
@@ -711,7 +727,7 @@ it('reads a decree that amends an awarding decree as an amendment', function () 
 it('parses the meta of the decree that approves a state prize', function () {
     $url = decreeUrl('11382026-62541');
 
-    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+    fakeDecreeHtml(statePrizeFixture('1138_2026.html', 'Про присудження премій Президента України для молодих вчених 2026 року'));
 
     $parser = app(DecreeMetaParser::class);
 
@@ -720,33 +736,22 @@ it('parses the meta of the decree that approves a state prize', function () {
         ->and($parser->isHeroDecree($url))->toBeFalse();
 });
 
-it('parses the decree that approves the prizes of the President for young scientists', function () {
+it('does not read the decree about the prizes of the President for young scientists as a state prize', function () {
     $url = decreeUrl('11382026-62541');
 
     fakeDecreeHtml(decreeFixture('1138_2026.html'));
 
-    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+    expect(fn () => app(DecreeMetaParser::class)->getDecreeNumber($url))
+        ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
 
-    expect($awardees)->toHaveCount(96)
-        ->and($awardees[0])->toBe([
-            'full_name' => 'Плакош Андріяні Іванівні',
-            'rank' => 'кандидатові фізико-математичних наук, старшому науковому співробітнику Інституту математики Національної академії наук України',
-            'award' => 'Державна премія України',
-            'is_posthumous' => false,
-        ])
-        ->and($awardees[1])->toBe([
-            'full_name' => 'Сатур Оксані Романівні',
-            'rank' => 'докторові філософії, науковому співробітнику Інституту математики Національної академії наук України',
-            'award' => 'Державна премія України',
-            'is_posthumous' => false,
-        ])
-        ->and(collect($awardees)->pluck('rank')->filter(fn (string $rank): bool => $rank === ''))->toBeEmpty();
+    expect(fn () => app(DecreeAwardeeParser::class)->getAwardees($url))
+        ->toThrow(DecreeParseException::class, 'Указ не стосується державних нагород');
 });
 
 it('does not read the works the prizes were awarded for as awardees', function () {
     $url = decreeUrl('11382026-62541');
 
-    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+    fakeDecreeHtml(statePrizeFixture('1138_2026.html', 'Про присудження премій Президента України для молодих вчених 2026 року'));
 
     $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
 
@@ -757,7 +762,7 @@ it('does not read the works the prizes were awarded for as awardees', function (
 it('keeps the words the page splits with a line break apart', function () {
     $url = decreeUrl('11382026-62541');
 
-    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+    fakeDecreeHtml(statePrizeFixture('1138_2026.html', 'Про присудження премій Президента України для молодих вчених 2026 року'));
 
     expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->firstWhere('full_name', 'Неманежину Євгену Олександровичу'))->toBe([
         'full_name' => 'Неманежину Євгену Олександровичу',
@@ -770,7 +775,7 @@ it('keeps the words the page splits with a line break apart', function () {
 it('parses the prize decree whose body the page writes as plain blocks', function () {
     $url = decreeUrl('8632025-57213');
 
-    fakeDecreeHtml(decreeFixture('863_2025.html'));
+    fakeDecreeHtml(statePrizeFixture('863_2025.html', 'Про присудження премій Президента України для молодих вчених 2025 року'));
 
     $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
 
@@ -866,11 +871,9 @@ it('parses the prize decree that glues the title to the year and the dash to the
 
 it('records every state prize of the decree under the single state prize award', function () {
     $fixtures = [
-        decreeUrl('11382026-62541') => '1138_2026.html',
         decreeUrl('11362026-62537') => '1136_2026.html',
         decreeUrl('9352026-61677') => '935_2026.html',
         decreeUrl('2202026-58769') => '220_2026.html',
-        decreeUrl('8632025-57213') => '863_2025.html',
         decreeUrl('6042024-52105') => '604_2024.html',
     ];
 
@@ -911,7 +914,7 @@ it('reads a decree that amends a prize decree as an amendment', function () {
 it('reads the rank the decree separates with a plain hyphen', function () {
     $url = decreeUrl('5952020-35405');
 
-    fakeDecreeHtml(decreeFixture('595_2020.html'));
+    fakeDecreeHtml(statePrizeFixture('595_2020.html', 'Про присудження премій Президента України для молодих вчених 2020 року'));
 
     $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
 
@@ -944,7 +947,7 @@ it('keeps the dash out of the rank whatever character the decree typed it with',
         fakeDecreeHtml(str_replace(
             'КУХАРУ Івану Степановичу - ',
             'КУХАРУ Івану Степановичу '.$dash.' ',
-            decreeFixture('595_2020.html'),
+            statePrizeFixture('595_2020.html', 'Про присудження премій Президента України для молодих вчених 2020 року'),
         ));
 
         $ranks[] = app(DecreeAwardeeParser::class)->getAwardees($url)[0]['rank'];
@@ -958,7 +961,7 @@ it('keeps the dash out of the rank whatever character the decree typed it with',
 it('does not read the abbreviated academy of the rank as a laureate', function () {
     $url = decreeUrl('5952020-35405');
 
-    fakeDecreeHtml(decreeFixture('595_2020.html'));
+    fakeDecreeHtml(statePrizeFixture('595_2020.html', 'Про присудження премій Президента України для молодих вчених 2020 року'));
 
     $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
 
@@ -970,7 +973,7 @@ it('does not read the abbreviated academy of the rank as a laureate', function (
 it('keeps a hyphenated given name whole', function () {
     $url = decreeUrl('11382026-62541');
 
-    fakeDecreeHtml(decreeFixture('1138_2026.html'));
+    fakeDecreeHtml(statePrizeFixture('1138_2026.html', 'Про присудження премій Президента України для молодих вчених 2026 року'));
 
     $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
 
@@ -1063,4 +1066,65 @@ it('rejects an amending decree that names no target at all', function () {
 
     expect(fn () => app(DecreeAmendmentParser::class)->getAmendedDecrees($url))
         ->toThrow(DecreeParseException::class);
+});
+it('reads a date the site mistyped with a Cyrillic digit lookalike', function () {
+    $url = decreeUrl('8752026-61465');
+    fakeDecreeHtml(str_replace(
+        '4 вересня 2026 року',
+        'З вересня 2026 року',
+        decreeFixture('875_2026.html'),
+    ));
+    expect(app(DecreeMetaParser::class)->getDecreeDate($url)->toDateString())->toBe('2026-09-03');
+});
+it('reads a date the site glued to the signature of the President', function () {
+    $url = decreeUrl('8752026-61465');
+    $html = str_replace(
+        '<div style="margin-bottom:50px;">4 вересня 2026 року</div>',
+        '<div style="margin-bottom:50px;"></div>',
+        decreeFixture('875_2026.html'),
+    );
+    fakeDecreeHtml(str_replace(
+        '<strong>Президент України В.ЗЕЛЕНСЬКИЙ</strong></p>',
+        '<strong>Президент України В.ЗЕЛЕНСЬКИЙ4 вересня 2026 року</strong></p>',
+        $html,
+    ));
+    expect(app(DecreeMetaParser::class)->getDecreeDate($url)->toDateString())->toBe('2026-09-04');
+});
+it('splits the awardee on the first dash when the rank contains a dash of its own', function () {
+    $url = decreeUrl('8752026-61465');
+    fakeDecreeHtml(str_replace(
+        '<p>БОГАЧУКА Максима Олеговича — підполковника</p>',
+        '<p>БОГАЧУКА Максима Олеговича - підполковника – командира бригади</p>',
+        decreeFixture('875_2026.html'),
+    ));
+    expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->firstWhere('full_name', 'Богачука Максима Олеговича'))->toBe([
+        'full_name' => 'Богачука Максима Олеговича',
+        'rank' => 'підполковника – командира бригади',
+        'award' => 'орденом Богдана Хмельницького І ступеня',
+        'is_posthumous' => false,
+    ]);
+});
+it('reads every awardee of a paragraph separated with a line break', function () {
+    $url = decreeUrl('8752026-61465');
+    fakeDecreeHtml(str_replace(
+        "<p>ВОВЧЕНКА Олександра Євгеновича — молодшого лейтенанта</p>\n\n<p>САМЧУКА Ігоря Сергійовича — старшого лейтенанта</p>",
+        '<p>ВОВЧЕНКА Олександра Євгеновича — молодшого лейтенанта<br />САМЧУКА Ігоря Сергійовича — старшого лейтенанта</p>',
+        decreeFixture('875_2026.html'),
+    ));
+    expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->firstWhere('full_name', 'Самчука Ігоря Сергійовича'))->toBe([
+        'full_name' => 'Самчука Ігоря Сергійовича',
+        'rank' => 'старшого лейтенанта',
+        'award' => 'відзнакою Президента України «Хрест бойових заслуг»',
+        'is_posthumous' => false,
+    ]);
+});
+it('keeps the continuation of an awardee line broken with a line break in the rank', function () {
+    $url = decreeUrl('8752026-61465');
+    fakeDecreeHtml(str_replace(
+        '<p>БОГАЧУКА Максима Олеговича — підполковника</p>',
+        '<p>БОГАЧУКА Максима Олеговича — підполковника<br />командира бригади</p>',
+        decreeFixture('875_2026.html'),
+    ));
+    expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->firstWhere('full_name', 'Богачука Максима Олеговича')['rank'])
+        ->toBe('підполковника командира бригади');
 });

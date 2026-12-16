@@ -22,6 +22,26 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     ];
 
     /**
+     * The Cyrillic letters the site sometimes types in place of the digits of a date,
+     * as in "З січня 2015 року" or "З0 листопада 2016 року".
+     */
+    private const array CYRILLIC_DIGIT_LOOKALIKES = [
+        'З' => '3', 'з' => '3',
+        'О' => '0', 'о' => '0',
+        'І' => '1', 'і' => '1',
+    ];
+
+    /**
+     * The day, month and year that close the body of a decree.
+     *
+     * The decree writes the date after the signature of the President, and the site
+     * sometimes glues the two together, as in "ПОРОШЕНКО10 жовтня 2015 року", so the
+     * match does not require a word boundary. The day and the year accept the Cyrillic
+     * lookalikes of the digits as well, because the site mistypes them from time to time.
+     */
+    private const string DECREE_DATE_PATTERN = '/(?<!\d)(?<day>[0-9ЗзОоІі]{1,2})\s+(?<month>[а-яіїєґ]+)\s+(?<year>[0-9ЗзОоІі]{4})\s+року(?!\p{L})/ui';
+
+    /**
      * Every awarding paragraph opens with the verb, whether it holds the award alone
      * or carries the single awardee of the decree in the same sentence.
      *
@@ -76,24 +96,21 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private const string INLINE_GIVEN_NAME_FIRST_PATTERN = '/^(?<award>.+?)\s+(?<awardee>[А-ЯІЇЄҐ][\p{L}’\'ʼ`´-]*(?:\s+[а-яіїєґ’\'ʼ`´-]+)*\s+[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`´-]+(?:\s*\(посмертно\))?\s*['.self::DASH_CLASS.']\s*.+)$/u';
 
     /**
-     * The dash separates the awardee name from the rank, and the decrees type it in any of
-     * its forms, so every dash that never stands inside a word is accepted here.
+     * The dash that separates the awardee name from the rank, in any form the decree types.
      *
-     * This pattern is tried first, because it cannot cut a name: a surname keeps its
-     * hyphen, as in "КОСТЕНКО-СИДОРЕНКА" and "Магіра-огли".
+     * The decree also writes dashes inside the rank, as in "художнього керівника –
+     * директора" or "народного депутата I – IV скликань", so the separator is the first
+     * dash of the line rather than the first phrase dash anywhere in it. A hyphen stands
+     * inside a name as well, as in "КОСТЕНКО-СИДОРЕНКА" and "Андрійовичу-молодшому",
+     * so a hyphen counts as the separator only where no capital letter follows it.
      */
-    private const string AWARDEE_DASH_PATTERN = '/^(?<full_name>.+?)(?:\\s*\\((?<is_posthumous>посмертно)\\))?\\s*['.self::PHRASE_DASH_CLASS.']\\s*(?<rank>.+)$/u';
+    private const string AWARDEE_DASH_PATTERN = '/['.self::PHRASE_DASH_CLASS.']|['.self::HYPHEN_CLASS.'](?![А-ЯІЇЄҐ])/u';
 
     /**
-     * The decrees that typed their dash as a hyphen separate the name from the rank with
-     * it, however it is spaced: "Юрійовичу- лейтенанту", "Сергійовича -молодшого" and
-     * "Андрійовичу-молодшому сержанту". The typographic hyphens behave the same way.
-     *
-     * Such a hyphen stands inside a name too, so it splits only where no capital letter
-     * follows it: a hyphen that an uppercase letter follows belongs to the name, as in
-     * "КОСТЕНКО-СИДОРЕНКА", and the one that any other letter follows separates the rank.
+     * The posthumous marker the decrees write between the name and the dash of the rank,
+     * as in "ДЕМИДЕНКА Сергія Володимировича (посмертно) - полковника".
      */
-    private const string AWARDEE_HYPHEN_PATTERN = '/^(?<full_name>.+?)(?:\\s*\\((?<is_posthumous>посмертно)\\))?\\s*['.self::HYPHEN_CLASS.'](?![А-ЯІЇЄҐ])\\s*(?<rank>.+)$/u';
+    private const string NAME_POSTHUMOUS_PATTERN = '/\s*\((?<is_posthumous>посмертно)\)\s*$/u';
 
     /**
      * The decrees about the Hero of Ukraine title write the marker after the rank,
@@ -250,6 +267,15 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      * which are conferred with the same verb.
      */
     private const string PRIZE_DESCRIPTION_AWARD_STEM = 'ПРЕМІ';
+
+    /**
+     * The prizes of the President of Ukraine, as in "Про присудження премій Президента
+     * України для молодих вчених 2026 року".
+     *
+     * They are not state awards, so the registry does not record them, even though the
+     * site lists them with the decree searches about prizes.
+     */
+    private const string PRESIDENT_PRIZE_DESCRIPTION_PATTERN = '/ПРЕМІ\p{L}*\s+ПРЕЗИДЕНТА\s+УКРАЇНИ/u';
 
     /**
      * The work the prize was awarded for closes the entry of its laureates behind a
@@ -430,7 +456,8 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function isPrizeDescription(string $haystack): bool
     {
         return preg_match(self::PRIZE_DESCRIPTION_PATTERN, $haystack) === 1
-            && str_contains($haystack, self::PRIZE_DESCRIPTION_AWARD_STEM);
+            && str_contains($haystack, self::PRIZE_DESCRIPTION_AWARD_STEM)
+            && preg_match(self::PRESIDENT_PRIZE_DESCRIPTION_PATTERN, $haystack) !== 1;
     }
 
     private function buildDescriptionHaystack(HTMLDocument $document): string
@@ -467,13 +494,19 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function parseDecreeDate(HTMLDocument $document, string $decreeUrl): CarbonImmutable
     {
         $articleBodyText = trim((string) $document->querySelector('div[itemprop="articleBody"]')?->textContent);
-        $dates = Str::matchAll('/\b(\d{1,2}\s+[а-яіїєґ]+\s+\d{4}\s+року)\b/ui', Str::squish($articleBodyText));
 
-        if ($dates->isEmpty()) {
+        if (preg_match_all(self::DECREE_DATE_PATTERN, Str::squish($articleBodyText), $dates, PREG_SET_ORDER) === 0) {
             throw new DecreeParseException(__('Unable to parse decree date [:url].', ['url' => $decreeUrl]));
         }
 
-        $dateLiteral = $dates->last();
+        $date = $dates[count($dates) - 1];
+
+        $dateLiteral = sprintf(
+            '%s %s %s року',
+            strtr($date['day'], self::CYRILLIC_DIGIT_LOOKALIKES),
+            $date['month'],
+            strtr($date['year'], self::CYRILLIC_DIGIT_LOOKALIKES),
+        );
 
         return $this->resolveUkrainianDate($dateLiteral, $decreeUrl);
     }
@@ -620,25 +653,76 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     }
 
     /**
-     * Append the text of the block, keeping a line break from gluing its words together.
+     * Append the text of the block, keeping its lines apart where they carry awardees.
      *
-     * A decree breaks a long awardee line in the middle, as in "… старшому науковому
-     * співробітнику Інституту металофізики<br />ім. Г.В.Курдюмова", and the break
-     * carries no text of its own, so it is replaced with the space it stands for.
+     * The site writes several awardees of one decree in a single paragraph separated by
+     * line breaks, as in "БАБІЯ Олега Івановича - старшого лейтенанта<br />БАЛОВА Павла
+     * Олександровича - &nbsp;майора<br />…", so a line break that starts a new awardee
+     * line splits the paragraph into blocks.
+     *
+     * A decree also breaks a long awardee line in the middle, as in "… старшому науковому
+     * співробітнику Інституту металофізики<br />ім. Г.В.Курдюмова", and such a
+     * continuation carries no awardee, so it stays in the block with a space.
      *
      * @param  list<string>  $blocks
      */
     private function appendBlockText(array &$blocks, Element $block): void
     {
-        foreach ($block->querySelectorAll('br') as $lineBreak) {
-            $lineBreak->replaceWith(' ');
+        $lines = [];
+        $current = '';
+
+        foreach ($block->childNodes as $child) {
+            if (strtolower((string) $child->nodeName) === 'br') {
+                $lines[] = $current;
+                $current = '';
+
+                continue;
+            }
+
+            $current .= $child->textContent;
         }
 
-        $text = Str::squish($block->textContent);
+        $lines[] = $current;
 
-        if ($text !== '') {
+        $blockLines = [];
+
+        foreach ($lines as $line) {
+            $text = Str::squish($line);
+
+            if ($text === '') {
+                continue;
+            }
+
+            $lastKey = array_key_last($blockLines);
+
+            if ($lastKey !== null && ! $this->startsAwardeeLine($text)) {
+                $blockLines[$lastKey] .= ' '.$text;
+
+                continue;
+            }
+
+            $blockLines[] = $text;
+        }
+
+        foreach ($blockLines as $text) {
             $blocks[] = $text;
         }
+    }
+
+    /**
+     * Tell whether the line starts with an awardee name and carries a rank behind a dash.
+     *
+     * A sentence that continues an awardee line broken through "<br />" carries no rank
+     * of its own, so it is joined back to the line above instead of being read as an
+     * awardee of its own.
+     */
+    private function startsAwardeeLine(string $text): bool
+    {
+        if (preg_match('/^[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`-]+\s+[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]+/u', $text) !== 1) {
+            return false;
+        }
+
+        return $this->splitAwardee($text) !== null;
     }
 
     /**
@@ -796,21 +880,45 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     /**
      * Split the line that carries the awardee into the name and the rank.
      *
+     * The separator is the first dash of the line that may separate a name from a rank.
+     * Searching for a phrase dash first would cut the line on a dash typed inside the
+     * rank, as in "народного депутата I – IV скликань", and hand the tail of the rank to
+     * the name.
+     *
      * @return array{full_name: string, rank: string, is_posthumous: string}|null
      */
     private function splitAwardee(string $text): ?array
     {
-        foreach ([self::AWARDEE_DASH_PATTERN, self::AWARDEE_HYPHEN_PATTERN] as $pattern) {
-            if (preg_match($pattern, $text, $matches) === 1) {
-                return [
-                    'full_name' => $matches['full_name'],
-                    'rank' => $matches['rank'],
-                    'is_posthumous' => $matches['is_posthumous'],
-                ];
-            }
+        if (preg_match(self::AWARDEE_DASH_PATTERN, $text, $matches, PREG_OFFSET_CAPTURE) !== 1) {
+            return null;
         }
 
-        return null;
+        $dash = $matches[0][0];
+        $position = $matches[0][1];
+
+        $name = rtrim(substr($text, 0, $position));
+        $rank = trim(substr($text, $position + strlen($dash)));
+
+        if ($name === '' || $rank === '') {
+            return null;
+        }
+
+        $isPosthumous = '';
+
+        if (preg_match(self::NAME_POSTHUMOUS_PATTERN, $name, $marker) === 1) {
+            $isPosthumous = $marker['is_posthumous'];
+            $name = rtrim(substr($name, 0, -strlen($marker[0])));
+        }
+
+        if ($name === '') {
+            return null;
+        }
+
+        return [
+            'full_name' => $name,
+            'rank' => $rank,
+            'is_posthumous' => $isPosthumous,
+        ];
     }
 
     /**
