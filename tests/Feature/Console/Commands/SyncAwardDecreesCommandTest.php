@@ -52,3 +52,33 @@ it('is scheduled hourly in the daytime timezone window of the site', function ()
         ->and($event->timezone)->toBe('Europe/Kyiv')
         ->and($event->withoutOverlapping)->toBeTrue();
 });
+it('passes the period to the synchronizer when the options are given', function () {
+    $this->mock(AwardDecreeSynchronizer::class)
+        ->shouldReceive('sync')
+        ->once()
+        ->with('2010-01-01', '2013-12-31')
+        ->andReturn(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
+    $this->artisan('decrees:sync', ['--from' => '2010-01-01', '--to' => '2013-12-31'])
+        ->expectsOutput(__('Looking for the new decrees about state awards...'))
+        ->expectsOutput(__('New decrees added: :count', ['count' => 0]))
+        ->assertSuccessful();
+});
+it('rejects a date of the period that is not in the Y-m-d format', function () {
+    $this->mock(AwardDecreeSynchronizer::class)
+        ->shouldReceive('sync')
+        ->never();
+    $this->artisan('decrees:sync', ['--from' => '01-01-2010'])
+        ->expectsOutput(__('The --:option option must be a date in the Y-m-d format: :value', [
+            'option' => 'from',
+            'value' => '01-01-2010',
+        ]))
+        ->assertFailed();
+});
+it('requires the start date when the end date is given', function () {
+    $this->mock(AwardDecreeSynchronizer::class)
+        ->shouldReceive('sync')
+        ->never();
+    $this->artisan('decrees:sync', ['--to' => '2013-12-31'])
+        ->expectsOutput(__('The --from option is required when the --to option is given.'))
+        ->assertFailed();
+});

@@ -221,5 +221,8 @@
     ":entity: checked :checked, to update :updated": ":entity: перевірено :checked, до оновлення :updated",
     ":entity: checked :checked, updated :updated": ":entity: перевірено :checked, оновлено :updated",
     "Excerpt from the decree": "Витяг з указу",
-    "Matches by Full Name": "Збіги за ПІБ"
+    "Matches by Full Name": "Збіги за ПІБ",
+    "The --:option option must be a date in the Y-m-d format: :value": "Опція --:option має бути датою у форматі РРРР-ММ-ДД: :value",
+    "The --from option is required when the --to option is given.": "Опція --from обов'язкова, якщо вказано --to.",
+    "The period start date must not be later than its end date.": "Дата початку періоду не може бути пізнішою за дату завершення."
 }

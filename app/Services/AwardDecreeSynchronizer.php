@@ -8,6 +8,7 @@ use App\Contracts\DecreeAmendmentImporter as DecreeAmendmentImporterContract;
 use App\Contracts\DecreeMetaParser;
 use App\Exceptions\DecreeParseException;
 use App\Models\Decree;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -25,9 +26,9 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
      *
      * @throws DecreeParseException when no decree search can be read
      */
-    public function sync(): array
+    public function sync(?string $dateFrom = null, ?string $dateTo = null): array
     {
-        $collection = $this->collectDecrees();
+        $collection = $this->collectDecrees($dateFrom, $dateTo);
         $decrees = $collection['decrees'];
 
         $storedNumbers = Decree::query()
@@ -125,13 +126,13 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
      *
      * @throws DecreeParseException when no decree search can be read
      */
-    private function collectDecrees(): array
+    private function collectDecrees(?string $dateFrom = null, ?string $dateTo = null): array
     {
         $decrees = [];
         $failedSearches = 0;
         $firstFailure = null;
 
-        $listUrls = $this->getDecreeListUrls();
+        $listUrls = $this->getDecreeListUrls($dateFrom, $dateTo);
 
         foreach ($listUrls as $listUrl) {
             try {
@@ -176,18 +177,23 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
      *
      * @return list<string>
      */
-    private function getDecreeListUrls(): array
+    private function getDecreeListUrls(?string $dateFrom = null, ?string $dateTo = null): array
     {
+        $dateFromValue = $dateFrom !== null
+            ? CarbonImmutable::parse($dateFrom)->format('d-m-Y')
+            : now()->subMonthNoOverflow()->format('d-m-Y');
+        $dateToValue = $dateFrom !== null
+            ? CarbonImmutable::parse($dateTo ?? now()->toDateString())->format('d-m-Y')
+            : null;
+
         return array_map(
-            fn (string $searchText): string => 'https://www.president.gov.ua/documents/decrees?'.http_build_query([
+            fn (string $searchText): string => 'https://www.president.gov.ua/documents/decrees?'.http_build_query(array_filter([
                 's-num' => '',
                 'contain-rule' => 'contains',
                 's-text' => $searchText,
-                'date-from' => now()->subMonthNoOverflow()->format('d-m-Y'),
-                // 'date-to' => '01-04-2019', // date('d-m-Y'),
-                // 'order' => 'desc',
-                // 'page' => '4',
-            ]),
+                'date-from' => $dateFromValue,
+                'date-to' => $dateToValue,
+            ], static fn (?string $value): bool => $value !== null)),
             $this->getSearchTexts(),
         );
     }

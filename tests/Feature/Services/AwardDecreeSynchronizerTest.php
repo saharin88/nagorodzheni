@@ -337,3 +337,39 @@ it('fails when no search can be read', function () {
 
     $this->assertDatabaseCount('decrees', 0);
 });
+it('searches the decrees of the given period', function () {
+    Queue::fake([InflectAwardeeNamesJob::class]);
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    $periods = [];
+    $this->mock(AwardDecreeListParser::class)
+        ->shouldReceive('getDecrees')
+        ->times(6)
+        ->andReturnUsing(function (string $url) use (&$periods): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $periods[] = [$query['date-from'] ?? null, $query['date-to'] ?? null];
+
+            return [];
+        });
+    expect(app(AwardDecreeSynchronizer::class)->sync('2010-01-01', '2013-12-31'))
+        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
+    expect($periods)->each->toBe(['01-01-2010', '31-12-2013']);
+});
+it('uses today as the end of the period when only the start date is given', function () {
+    Queue::fake([InflectAwardeeNamesJob::class]);
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    $periods = [];
+    $this->mock(AwardDecreeListParser::class)
+        ->shouldReceive('getDecrees')
+        ->times(6)
+        ->andReturnUsing(function (string $url) use (&$periods): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $periods[] = [$query['date-from'] ?? null, $query['date-to'] ?? null];
+
+            return [];
+        });
+    expect(app(AwardDecreeSynchronizer::class)->sync('2010-01-01'))
+        ->toBe(['added' => 0, 'awardees' => 0, 'amendments' => 0, 'skipped' => 0, 'failedSearches' => 0]);
+    expect($periods)->each->toBe(['01-01-2010', now()->format('d-m-Y')]);
+});
