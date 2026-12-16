@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AwardType;
 use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Filament\User\Resources\Decrees\Pages\ListDecrees;
@@ -463,4 +464,23 @@ it('keeps the decrees that share a date when the cursor crosses their group', fu
         ->assertOk()
         ->assertCanSeeTableRecords([$sameDay[0], ...$previousDay->reverse()->all()], inOrder: true)
         ->assertCanNotSeeTableRecords([$sameDay[1]]);
+});
+
+it('filters the decrees by the type of the state award they confer', function () {
+    $orderDecree = Decree::factory()->create();
+    $medalDecree = Decree::factory()->create();
+
+    $orderAward = Award::factory()->create(['type' => AwardType::Order]);
+    $medalAward = Award::factory()->create(['type' => AwardType::Medal]);
+
+    Awardee::factory()->for($orderDecree, 'decree')->for($orderAward, 'award')->create();
+    Awardee::factory()->for($medalDecree, 'decree')->for($medalAward, 'award')->create();
+
+    livewire(ListDecrees::class)
+        ->loadTable()
+        ->filterTable('award_type', [AwardType::Order->value])
+        ->assertCanSeeTableRecords([$orderDecree])
+        ->assertCanNotSeeTableRecords([$medalDecree])
+        ->filterTable('award_type', [AwardType::Order->value, AwardType::Medal->value])
+        ->assertCanSeeTableRecords([$orderDecree, $medalDecree]);
 });

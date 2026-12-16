@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AwardType;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Awards\Pages\ListAwards;
@@ -201,6 +202,7 @@ it('shows regulations for medals, badges, honorary titles, and state prizes', fu
 
 it('shows the legislation section with the official link only', function () {
     $award = Award::factory()->create([
+        'type' => AwardType::Medal,
         'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
     ]);
 
@@ -213,7 +215,10 @@ it('shows the legislation section with the official link only', function () {
 });
 
 it('embeds the legislation document with a fallback link', function () {
-    $award = Award::factory()->create(['legislation_path' => 'awards/legislation/statute.pdf']);
+    $award = Award::factory()->create([
+        'type' => AwardType::Medal,
+        'legislation_path' => 'awards/legislation/statute.pdf',
+    ]);
 
     livewire(ViewAward::class, ['record' => $award->getRouteKey()])
         ->assertOk()
@@ -226,6 +231,7 @@ it('embeds the legislation document with a fallback link', function () {
 
 it('shows both legislation sources in one row when they are both given', function () {
     $award = Award::factory()->create([
+        'type' => AwardType::Medal,
         'legislation_path' => 'awards/legislation/statute.pdf',
         'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
     ]);
@@ -252,6 +258,7 @@ it('hides the legislation section when the award has no documents', function () 
 
 it('collapses the legislation section on the award page', function () {
     $award = Award::factory()->create([
+        'type' => AwardType::Medal,
         'legislation_url' => 'https://zakon.rada.gov.ua/laws/show/1155-96',
     ]);
 
@@ -259,4 +266,16 @@ it('collapses the legislation section on the award page', function () {
         ->assertOk()
         ->assertSee('Положення')
         ->assertSee('fi-collapsible', false);
+});
+
+it('filters the awards by state award type', function () {
+    $order = Award::factory()->create(['type' => AwardType::Order]);
+    $medal = Award::factory()->create(['type' => AwardType::Medal]);
+    $hero = Award::factory()->create(['type' => AwardType::HeroOfUkraine]);
+
+    livewire(ListAwards::class)
+        ->loadTable()
+        ->filterTable('type', [AwardType::Order->value, AwardType::Medal->value])
+        ->assertCanSeeTableRecords([$order, $medal])
+        ->assertCanNotSeeTableRecords([$hero]);
 });

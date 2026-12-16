@@ -21,6 +21,9 @@ return new class extends Migration
         Schema::create('awards', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
+            // The kind of state award the Law of Ukraine "On State Awards of
+            // Ukraine" defines, as an App\Enums\AwardType value.
+            $table->string('type');
             // The public award page is addressed by the slug instead of the
             // sequential identifier. The observer fills it from the name when the
             // record is created and keeps it afterwards, so an existing address

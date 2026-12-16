@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Awards\Tables;
 
 use App\Contracts\AwardMerger;
+use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Models\Award;
 use Filament\Actions\BulkAction;
@@ -15,6 +16,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -40,6 +42,28 @@ class AwardsTable
                     ->label(__('Award name'))
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('type')
+                    ->label(__('Award type'))
+                    ->badge()
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        $cases = [];
+
+                        foreach (AwardType::cases() as $index => $type) {
+                            $cases[] = "WHEN '{$type->value}' THEN {$index}";
+                        }
+
+                        $direction = strtolower($direction) === 'desc' ? 'desc' : 'asc';
+
+                        // @phpstan-ignore argument.type (the CASE expression is composed from the enum cases, while Larastan insists on a literal string)
+                        return $query->orderByRaw(sprintf(
+                            'CASE %s %s ELSE %d END %s',
+                            $query->qualifyColumn('type'),
+                            implode(' ', $cases),
+                            count(AwardType::cases()),
+                            $direction,
+                        ));
+                    })
+                    ->toggleable(),
                 TextColumn::make('established_date')
                     ->label(__('Award established date'))
                     ->date('d.m.Y')
@@ -73,6 +97,13 @@ class AwardsTable
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('type')
+                    ->label(__('Award type'))
+                    ->multiple()
+                    ->options(AwardType::class)
+                    ->native(false),
             ])
             ->recordActions([
                 EditAction::make()

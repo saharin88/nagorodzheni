@@ -2,12 +2,14 @@
 
 namespace App\Filament\User\Resources\Awards\Tables;
 
+use App\Enums\AwardType;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\AwardResource;
 use App\Models\Award;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Enums\PaginationMode;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -59,6 +61,13 @@ class AwardsTable
                     ->formatStateUsing(fn (int $state) => $state > 0 ? $state : '—')
                     ->sortable()
                     ->toggleable(),
+            ])
+            ->filters([
+                SelectFilter::make('type')
+                    ->label(__('Award type'))
+                    ->multiple()
+                    ->options(AwardType::class)
+                    ->native(false),
             ]);
     }
 }

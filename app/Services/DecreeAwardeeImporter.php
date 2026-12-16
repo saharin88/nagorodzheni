@@ -7,6 +7,7 @@ use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
 use App\Models\Decree;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class DecreeAwardeeImporter
 {
@@ -30,9 +31,24 @@ class DecreeAwardeeImporter
                 $awardName = $parsedAwardee['award'];
 
                 if (! array_key_exists($awardName, $awardIdsByName)) {
-                    $award = Award::query()->firstOrCreate([
-                        'name' => $awardName,
-                    ]);
+                    $award = Award::query()->where('name', $awardName)->first();
+
+                    if ($award === null) {
+                        $type = Award::typeFromName($awardName);
+
+                        if ($type === null) {
+                            throw new InvalidArgumentException(
+                                __('Unable to determine the state award type from its name: :name', [
+                                    'name' => $awardName,
+                                ])
+                            );
+                        }
+
+                        $award = Award::query()->create([
+                            'name' => $awardName,
+                            'type' => $type,
+                        ]);
+                    }
 
                     $awardIdsByName[$awardName] = $award->getKey();
                 }

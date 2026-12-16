@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\AwardType;
 use App\Models\Award;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -24,5 +25,17 @@ class AwardFactory extends Factory
                 'Відзнака Президента України "Хрест бойових заслуг"',
             ]).' '.fake()->unique()->numerify('###'),
         ];
+    }
+
+    /**
+     * Derive the award type from the name when the test does not set it explicitly.
+     */
+    public function configure(): static
+    {
+        return $this->afterMaking(function (Award $award): void {
+            if (! array_key_exists('type', $award->getAttributes())) {
+                $award->type = Award::typeFromName($award->name) ?? AwardType::Order;
+            }
+        });
     }
 }

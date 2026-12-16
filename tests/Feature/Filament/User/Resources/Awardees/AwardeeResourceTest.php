@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AwardType;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awardees\Pages\ListAwardees;
 use App\Filament\User\Resources\Awardees\Pages\ViewAwardee;
@@ -42,6 +43,22 @@ it('filters the awardees by rank', function () {
         ->filterTable('rank', ['капітана'])
         ->assertCanSeeTableRecords([$awardee])
         ->assertCanNotSeeTableRecords([$otherAwardee]);
+});
+
+it('filters awardees by the type of the state award', function () {
+    $orderAward = Award::factory()->create(['type' => AwardType::Order]);
+    $medalAward = Award::factory()->create(['type' => AwardType::Medal]);
+
+    $orderAwardee = Awardee::factory()->for($orderAward, 'award')->create();
+    $medalAwardee = Awardee::factory()->for($medalAward, 'award')->create();
+
+    livewire(ListAwardees::class)
+        ->loadTable()
+        ->filterTable('award_type', [AwardType::Order->value])
+        ->assertCanSeeTableRecords([$orderAwardee])
+        ->assertCanNotSeeTableRecords([$medalAwardee])
+        ->filterTable('award_type', [AwardType::Order->value, AwardType::Medal->value])
+        ->assertCanSeeTableRecords([$orderAwardee, $medalAwardee]);
 });
 
 it('filters the awardees by the year of the award', function () {

@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Decrees\Tables;
 use App\Exceptions\AwardeeNameInflectionException;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\AwardTypeFilter;
 use App\Models\Decree;
 use App\Services\DecreeAwardeeImporter;
 use Filament\Actions\Action;
@@ -151,6 +152,7 @@ class DecreesTable
                         )
                     ))
                     ->native(false),
+                AwardTypeFilter::make('awardees.award'),
                 TernaryFilter::make('is_hero')
                     ->label(__('Hero of Ukraine title'))
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))

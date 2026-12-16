@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Awardees\Tables;
 
 use App\Filament\Admin\Resources\Decrees\DecreeResource;
+use App\Filament\AwardTypeFilter;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
 use App\Models\Awardee;
@@ -97,6 +98,7 @@ class AwardeesTable
                     ->multiple()
                     ->preload()
                     ->relationship('award', 'name'),
+                AwardTypeFilter::make('award'),
                 SelectFilter::make('decree')
                     ->label(__('Decree'))
                     ->relationship(

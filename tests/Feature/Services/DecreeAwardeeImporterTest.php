@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\DecreeAwardeeParser;
+use App\Enums\AwardType;
 use App\Exceptions\DecreeParseException;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
@@ -68,7 +69,9 @@ it('imports the awardees of the decree with their awards', function () {
     // The awards are created by the import without a slug; the model has to fill it in.
     expect($award->slug)->not->toBeEmpty()
         ->and($posthumousAward->slug)->not->toBeEmpty()
-        ->and($award->slug)->not->toBe($posthumousAward->slug);
+        ->and($award->slug)->not->toBe($posthumousAward->slug)
+        ->and($posthumousAward->type)->toBe(AwardType::Order)
+        ->and($award->type)->toBe(AwardType::PresidentialDistinction);
 });
 
 it('keeps the decree awardees when the import runs twice', function () {

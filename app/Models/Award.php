@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AwardType;
 use App\Models\Concerns\FlushesAwardsCache;
 use App\Observers\AwardObserver;
 use Database\Factories\AwardFactory;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $id
  * @property string $name
  * @property string $slug
+ * @property AwardType $type
  * @property string|null $description
  * @property Carbon|null $established_date
  * @property int $sort
@@ -28,7 +30,7 @@ use Illuminate\Support\Facades\Storage;
  * @property-read int|null $awardees_count
  * @property-read int|null $posthumous_awardees_count
  */
-#[Fillable(['name', 'slug', 'description', 'established_date', 'sort', 'image_path', 'legislation_path', 'legislation_url'])]
+#[Fillable(['name', 'slug', 'type', 'description', 'established_date', 'sort', 'image_path', 'legislation_path', 'legislation_url'])]
 #[ObservedBy(AwardObserver::class)]
 class Award extends Model
 {
@@ -87,8 +89,32 @@ class Award extends Model
     protected function casts(): array
     {
         return [
+            'type' => AwardType::class,
             'established_date' => 'immutable_date',
         ];
+    }
+
+    /**
+     * Determine the state award type from the wording of the award name.
+     *
+     * The decrees name every award the registry does not group under a single
+     * record, so a newly imported award takes its type from its name.
+     */
+    public static function typeFromName(string $name): ?AwardType
+    {
+        $normalized = mb_strtolower(trim($name));
+
+        return match (true) {
+            str_starts_with($normalized, 'орден') => AwardType::Order,
+            str_starts_with($normalized, 'медал') => AwardType::Medal,
+            str_contains($normalized, 'іменна вогнепальна зброя') => AwardType::NamedFirearm,
+            str_starts_with($normalized, 'відзнак') && str_contains($normalized, 'президента україни') => AwardType::PresidentialDistinction,
+            str_starts_with($normalized, 'звання герой україни'),
+            str_starts_with($normalized, 'герой україни') => AwardType::HeroOfUkraine,
+            str_starts_with($normalized, 'почесне звання') => AwardType::HonoraryTitle,
+            str_starts_with($normalized, 'державна премія україни') => AwardType::StatePrize,
+            default => null,
+        };
     }
 
     /**
@@ -104,7 +130,7 @@ class Award extends Model
      */
     public function isHonoraryTitle(): bool
     {
-        return $this->name === self::HONORARY_TITLE_NAME;
+        return $this->type === AwardType::HonoraryTitle;
     }
 
     /**
@@ -112,7 +138,7 @@ class Award extends Model
      */
     public function isStatePrize(): bool
     {
-        return $this->name === self::STATE_PRIZE_NAME;
+        return $this->type === AwardType::StatePrize;
     }
 
     /**
@@ -120,17 +146,15 @@ class Award extends Model
      */
     public function isHeroOfUkraine(): bool
     {
-        return $this->name === self::HERO_OF_UKRAINE_NAME;
+        return $this->type === AwardType::HeroOfUkraine;
     }
 
     /**
      * Tell whether the award is an order (орден).
-     *
-     * Orders are identified by the "орденом" prefix in their names.
      */
     public function isOrder(): bool
     {
-        return str_starts_with(strtolower($this->name), 'орденом');
+        return $this->type === AwardType::Order;
     }
 
     /**

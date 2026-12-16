@@ -3,9 +3,11 @@
 namespace App\Filament\Admin\Resources\Awards\Schemas;
 
 use App\Contracts\AwardSlugGenerator;
+use App\Enums\AwardType;
 use App\Models\Award;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -31,6 +33,11 @@ class AwardForm
                             $set('slug', $slugGenerator->uniqueSlug((string) $state));
                         }
                     }),
+                Select::make('type')
+                    ->label(__('Award type'))
+                    ->options(AwardType::class)
+                    ->required()
+                    ->native(false),
                 TextInput::make('slug')
                     ->label(__('Award slug'))
                     ->maxLength(255)

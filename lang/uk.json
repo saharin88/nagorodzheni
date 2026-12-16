@@ -224,5 +224,14 @@
     "Matches by Full Name": "Збіги за ПІБ",
     "The --:option option must be a date in the Y-m-d format: :value": "Опція --:option має бути датою у форматі РРРР-ММ-ДД: :value",
     "The --from option is required when the --to option is given.": "Опція --from обов'язкова, якщо вказано --to.",
-    "The period start date must not be later than its end date.": "Дата початку періоду не може бути пізнішою за дату завершення."
+    "The period start date must not be later than its end date.": "Дата початку періоду не може бути пізнішою за дату завершення.",
+    "Award type": "Вид державної нагороди",
+    "Hero of Ukraine": "Звання Герой України",
+    "Order": "Орден",
+    "Medal": "Медаль",
+    "Named firearm": "Відзнака «Іменна вогнепальна зброя»",
+    "Honorary title": "Почесне звання України",
+    "State prize": "Державна премія України",
+    "Presidential distinction": "Президентська відзнака",
+    "Unable to determine the state award type from its name: :name": "Не вдалося визначити вид державної нагороди за її назвою: :name"
 }

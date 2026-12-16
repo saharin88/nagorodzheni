@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Decrees\Tables;
 
+use App\Filament\AwardTypeFilter;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Decree;
@@ -128,6 +129,7 @@ class DecreesTable
                         )
                     ))
                     ->native(false),
+                AwardTypeFilter::make('awardees.award'),
                 TernaryFilter::make('is_hero')
                     ->label(__('Hero of Ukraine title'))
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))

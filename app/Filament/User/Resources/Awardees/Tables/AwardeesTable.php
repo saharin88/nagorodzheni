@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Awardees\Tables;
 
+use App\Filament\AwardTypeFilter;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Awardee;
@@ -90,6 +91,7 @@ class AwardeesTable
                     ->multiple()
                     ->preload()
                     ->relationship('award', 'name'),
+                AwardTypeFilter::make('award'),
                 SelectFilter::make('decree')
                     ->label(__('Decree'))
                     ->relationship(

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Filament\Admin\Resources\Awards\AwardResource;
 use App\Filament\Admin\Resources\Awards\Pages\ListAwards;
@@ -35,12 +36,14 @@ it('creates an award from the modal action', function () {
     livewire(ListAwards::class)
         ->mountAction('create')
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.description', 'Найвище звання України.')
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
     $this->assertDatabaseHas('awards', [
         'name' => 'Герой України',
+        'type' => AwardType::HeroOfUkraine->value,
         'description' => 'Найвище звання України.',
     ]);
 });
@@ -49,6 +52,7 @@ it('creates an award without a description', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
@@ -62,6 +66,7 @@ it('validates the award form fields on create', function () {
         ->callMountedAction()
         ->assertHasFormErrors([
             'name' => 'required',
+            'type' => 'required',
         ]);
 });
 
@@ -69,6 +74,7 @@ it('rejects a description longer than the allowed length', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.description', str_repeat('а', 2001))
         ->callMountedAction()
         ->assertHasFormErrors([
@@ -82,6 +88,7 @@ it('rejects a duplicate award name', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->callMountedAction()
         ->assertHasFormErrors([
             'name' => 'unique',
@@ -272,6 +279,7 @@ it('creates an award with a founding date', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.established_date', '1996-08-23')
         ->callMountedAction()
         ->assertHasNoFormErrors();
@@ -291,6 +299,7 @@ it('generates a slug from the award name on create', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
@@ -301,6 +310,7 @@ it('stores a slug provided in the form', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.slug', 'hero-of-ukraine')
         ->callMountedAction()
         ->assertHasNoFormErrors();
@@ -314,6 +324,7 @@ it('rejects a duplicate award slug', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Орден Богдана Хмельницького')
+        ->set('mountedActions.0.data.type', AwardType::Order->value)
         ->set('mountedActions.0.data.slug', 'heroi-ukrainy')
         ->callMountedAction()
         ->assertHasFormErrors([
@@ -346,6 +357,7 @@ it('stores the official legislation link of an award', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.legislation_url', 'https://zakon.rada.gov.ua/laws/show/1155-96')
         ->callMountedAction()
         ->assertHasNoFormErrors();
@@ -358,6 +370,7 @@ it('rejects an invalid legislation link', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.legislation_url', 'не-посилання')
         ->callMountedAction()
         ->assertHasFormErrors([
@@ -371,6 +384,7 @@ it('rejects a legislation link longer than the column allows', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.legislation_url', 'https://zakon.rada.gov.ua/'.str_repeat('a', 490))
         ->callMountedAction()
         ->assertHasFormErrors([
@@ -384,6 +398,7 @@ it('stores an uploaded legislation document', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.legislation_path', UploadedFile::fake()->createWithContent(
             'statute.pdf',
             "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF",
@@ -406,6 +421,7 @@ it('rejects a legislation document that is not a pdf', function () {
     livewire(ListAwards::class)
         ->mountAction(CreateAction::class)
         ->set('mountedActions.0.data.name', 'Герой України')
+        ->set('mountedActions.0.data.type', AwardType::HeroOfUkraine->value)
         ->set('mountedActions.0.data.legislation_path', UploadedFile::fake()->createWithContent(
             'statute.txt',
             'Це не PDF-документ.',
@@ -416,4 +432,22 @@ it('rejects a legislation document that is not a pdf', function () {
         ]);
 
     expect(Award::query()->where('name', 'Герой України')->exists())->toBeFalse();
+});
+
+it('shows the state award type in the table', function () {
+    $award = Award::factory()->create(['type' => AwardType::Medal]);
+
+    livewire(ListAwards::class)
+        ->assertTableColumnFormattedStateSet('type', 'Медаль', $award);
+});
+
+it('filters the awards by state award type', function () {
+    $order = Award::factory()->create(['type' => AwardType::Order]);
+    $medal = Award::factory()->create(['type' => AwardType::Medal]);
+    $hero = Award::factory()->create(['type' => AwardType::HeroOfUkraine]);
+
+    livewire(ListAwards::class)
+        ->filterTable('type', [AwardType::Order->value, AwardType::Medal->value])
+        ->assertCanSeeTableRecords([$order, $medal])
+        ->assertCanNotSeeTableRecords([$hero]);
 });

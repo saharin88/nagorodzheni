@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Filament\Admin\Resources\Awardees\Pages\ListAwardees;
 use App\Jobs\InflectAwardeeNamesJob;
@@ -369,4 +370,26 @@ it('rejects a rank longer than the 500-character column', function () {
         ->set('mountedActions.0.data.award_id', $award->getKey())
         ->callMountedAction()
         ->assertHasFormErrors(['rank' => 'max']);
+});
+
+it('filters awardees by the type of the state award', function () {
+    $orderAward = Award::factory()->create(['type' => AwardType::Order]);
+    $medalAward = Award::factory()->create(['type' => AwardType::Medal]);
+
+    $orderAwardee = Awardee::factory()->for($orderAward, 'award')->create();
+    $medalAwardee = Awardee::factory()->for($medalAward, 'award')->create();
+
+    livewire(ListAwardees::class)
+        ->filterTable('award_type', [AwardType::Order->value])
+        ->assertCanSeeTableRecords([$orderAwardee])
+        ->assertCanNotSeeTableRecords([$medalAwardee])
+        ->filterTable('award_type', [AwardType::Order->value, AwardType::Medal->value])
+        ->assertCanSeeTableRecords([$orderAwardee, $medalAwardee]);
+});
+
+it('offers every state award type as the award type filter option', function () {
+    livewire(ListAwardees::class)
+        ->assertTableFilterExists('award_type', fn (SelectFilter $filter): bool => $filter->getOptions() === collect(AwardType::cases())
+            ->mapWithKeys(fn (AwardType $type): array => [$type->value => $type->getLabel()])
+            ->all());
 });

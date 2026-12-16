@@ -3,8 +3,10 @@
 use App\Contracts\AwardDecreeSynchronizer;
 use App\Contracts\DecreeAmendmentImporter as DecreeAmendmentImporterContract;
 use App\Contracts\DecreeMetaParser;
+use App\Enums\AwardType;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
+use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
 use App\Models\DecreeAmendment;
@@ -251,6 +253,24 @@ it('filters the decrees that confer the Hero of Ukraine title', function () {
         ->filterTable('is_hero', false)
         ->assertCanSeeTableRecords([$awardDecree])
         ->assertCanNotSeeTableRecords([$heroDecree]);
+});
+
+it('filters the decrees by the type of the state award they confer', function () {
+    $orderDecree = Decree::factory()->create();
+    $medalDecree = Decree::factory()->create();
+
+    $orderAward = Award::factory()->create(['type' => AwardType::Order]);
+    $medalAward = Award::factory()->create(['type' => AwardType::Medal]);
+
+    Awardee::factory()->for($orderDecree, 'decree')->for($orderAward, 'award')->create();
+    Awardee::factory()->for($medalDecree, 'decree')->for($medalAward, 'award')->create();
+
+    livewire(ListDecrees::class)
+        ->filterTable('award_type', [AwardType::Order->value])
+        ->assertCanSeeTableRecords([$orderDecree])
+        ->assertCanNotSeeTableRecords([$medalDecree])
+        ->filterTable('award_type', [AwardType::Order->value, AwardType::Medal->value])
+        ->assertCanSeeTableRecords([$orderDecree, $medalDecree]);
 });
 
 it('offers the awardee import action for every decree', function () {
