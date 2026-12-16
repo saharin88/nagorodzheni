@@ -111,8 +111,12 @@ class Award extends Model
             str_starts_with($normalized, 'відзнак') && str_contains($normalized, 'президента україни') => AwardType::PresidentialDistinction,
             str_starts_with($normalized, 'звання герой україни'),
             str_starts_with($normalized, 'герой україни') => AwardType::HeroOfUkraine,
-            str_starts_with($normalized, 'почесне звання') => AwardType::HonoraryTitle,
-            str_starts_with($normalized, 'державна премія україни') => AwardType::StatePrize,
+            str_starts_with($normalized, 'почесне звання'),
+            $normalized === 'мати-героїня',
+            str_starts_with($normalized, 'заслужений '),
+            str_starts_with($normalized, 'народний ') => AwardType::HonoraryTitle,
+            str_starts_with($normalized, 'державна премія'),
+            str_starts_with($normalized, 'національна премія') => AwardType::StatePrize,
             default => null,
         };
     }

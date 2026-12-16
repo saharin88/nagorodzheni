@@ -20,6 +20,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class AwardsTable
@@ -40,6 +41,7 @@ class AwardsTable
                     ->disabledClick(),
                 TextColumn::make('name')
                     ->label(__('Award name'))
+                    ->formatStateUsing(fn (string $state): string => Str::ucfirst($state))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('type')

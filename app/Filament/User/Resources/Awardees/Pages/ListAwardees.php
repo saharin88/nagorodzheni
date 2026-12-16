@@ -13,14 +13,4 @@ class ListAwardees extends ListRecords
     use RestrictsFileUploadsToSchemaComponents;
 
     protected static string $resource = AwardeeResource::class;
-
-    public function getTitle(): string
-    {
-        return __('Awardees');
-    }
-
-    public function getHeading(): string
-    {
-        return __('Awarded');
-    }
 }

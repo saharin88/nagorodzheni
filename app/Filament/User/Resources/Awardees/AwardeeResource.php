@@ -34,12 +34,12 @@ class AwardeeResource extends Resource
 
     public static function getModelLabel(): string
     {
-        return __('Awarded');
+        return __('Awardees');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('Awarded');
+        return __('Awardees');
     }
 
     public static function table(Table $table): Table

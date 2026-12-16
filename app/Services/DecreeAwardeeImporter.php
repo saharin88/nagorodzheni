@@ -13,6 +13,7 @@ class DecreeAwardeeImporter
 {
     public function __construct(
         private readonly DecreeAwardeeParser $decreeAwardeeParser,
+        private readonly AwardNameNormalizer $awardNameNormalizer,
     ) {}
 
     public function import(Decree $decree): int
@@ -24,39 +25,42 @@ class DecreeAwardeeImporter
         }
 
         DB::transaction(function () use ($decree, $parsedAwardees): void {
-            /** @var array<string, int> $awardIdsByName */
-            $awardIdsByName = [];
+            // The registry keeps every award once, so the awards already stored are
+            // matched by the key that ignores the case, the quotes and the numerals.
+            /** @var array<string, int> $awardIdsByKey */
+            $awardIdsByKey = [];
+
+            foreach (Award::query()->get(['id', 'name']) as $storedAward) {
+                $awardIdsByKey[$this->awardNameNormalizer->comparisonKey($storedAward->name)] = (int) $storedAward->getKey();
+            }
 
             foreach ($parsedAwardees as $parsedAwardee) {
-                $awardName = $parsedAwardee['award'];
+                $awardName = $this->awardNameNormalizer->normalize($parsedAwardee['award']);
+                $awardKey = $this->awardNameNormalizer->comparisonKey($awardName);
 
-                if (! array_key_exists($awardName, $awardIdsByName)) {
-                    $award = Award::query()->where('name', $awardName)->first();
+                if (! array_key_exists($awardKey, $awardIdsByKey)) {
+                    $type = Award::typeFromName($awardName);
 
-                    if ($award === null) {
-                        $type = Award::typeFromName($awardName);
-
-                        if ($type === null) {
-                            throw new InvalidArgumentException(
-                                __('Unable to determine the state award type from its name: :name', [
-                                    'name' => $awardName,
-                                ])
-                            );
-                        }
-
-                        $award = Award::query()->create([
-                            'name' => $awardName,
-                            'type' => $type,
-                        ]);
+                    if ($type === null) {
+                        throw new InvalidArgumentException(
+                            __('Unable to determine the state award type from its name: :name', [
+                                'name' => $awardName,
+                            ])
+                        );
                     }
 
-                    $awardIdsByName[$awardName] = $award->getKey();
+                    $award = Award::query()->create([
+                        'name' => $awardName,
+                        'type' => $type,
+                    ]);
+
+                    $awardIdsByKey[$awardKey] = (int) $award->getKey();
                 }
 
                 $decree->awardees()->firstOrCreate([
                     'full_name' => $parsedAwardee['full_name'],
                     'rank' => $parsedAwardee['rank'],
-                    'award_id' => $awardIdsByName[$awardName],
+                    'award_id' => $awardIdsByKey[$awardKey],
                     'is_posthumous' => $parsedAwardee['is_posthumous'],
                 ]);
             }

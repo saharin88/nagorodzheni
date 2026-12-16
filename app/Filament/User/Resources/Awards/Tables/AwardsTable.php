@@ -12,6 +12,7 @@ use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class AwardsTable
 {
@@ -35,6 +36,7 @@ class AwardsTable
                     ->disabledClick(),
                 TextColumn::make('name')
                     ->label(__('Award name'))
+                    ->formatStateUsing(fn (string $state): string => Str::ucfirst($state))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('established_date')

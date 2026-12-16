@@ -21,7 +21,7 @@ it('imports the awardees of every stored decree', function () {
                 [
                     'full_name' => 'СИДОРА Юрія Васильовича',
                     'rank' => 'капітана',
-                    'award' => 'орденом Богдана Хмельницького ІІ ступеня',
+                    'award' => 'орден Богдана Хмельницького ІІ ступеня',
                     'is_posthumous' => true,
                 ],
             ]
@@ -29,7 +29,7 @@ it('imports the awardees of every stored decree', function () {
                 [
                     'full_name' => 'ВОВЧЕНКА Олександра Євгеновича',
                     'rank' => 'молодшого лейтенанта',
-                    'award' => 'орденом Богдана Хмельницького ІІ ступеня',
+                    'award' => 'орден Богдана Хмельницького ІІ ступеня',
                     'is_posthumous' => false,
                 ],
             ]);
@@ -38,7 +38,7 @@ it('imports the awardees of every stored decree', function () {
 
     $award = Award::query()->sole();
 
-    expect($award->name)->toBe('орденом Богдана Хмельницького ІІ ступеня');
+    expect($award->name)->toBe('орден Богдана Хмельницького ІІ ступеня');
 
     $this->assertDatabaseCount('awardees', 2);
 
@@ -82,7 +82,7 @@ it('keeps importing the remaining decrees when one of them cannot be parsed', fu
                 [
                     'full_name' => 'ВОВЧЕНКА Олександра Євгеновича',
                     'rank' => 'молодшого лейтенанта',
-                    'award' => 'відзнакою Президента України “Хрест бойових заслуг”',
+                    'award' => 'відзнака Президента України «Хрест бойових заслуг»',
                     'is_posthumous' => false,
                 ],
             ]);

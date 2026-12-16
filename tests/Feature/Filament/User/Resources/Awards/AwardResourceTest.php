@@ -141,11 +141,11 @@ it('names the award page after what was done with the award', function (string $
         ->assertOk()
         ->assertSee($title);
 })->with([
-    'state prize' => [Award::STATE_PRIZE_NAME, 'Присуджена Державна премія України'],
-    'honorary title' => [Award::HONORARY_TITLE_NAME, 'Присвоєно почесне звання України'],
+    'state prize' => [Award::STATE_PRIZE_NAME, 'Державна премія України'],
+    'honorary title' => ['Заслужений лікар України', 'Заслужений лікар України'],
     'hero of Ukraine' => [Award::HERO_OF_UKRAINE_NAME, 'Звання Герой України'],
-    'order' => ['орденом «За мужність» ІІІ ступеня', 'Нагороджені орденом «За мужність» ІІІ ступеня'],
-    'medal' => ['медаллю «За врятоване життя»', 'Нагороджені медаллю «За врятоване життя»'],
+    'order' => ['орден «За мужність» ІІІ ступеня', 'Орден «За мужність» ІІІ ступеня'],
+    'medal' => ['медаль «За врятоване життя»', 'Медаль «За врятоване життя»'],
 ]);
 it('recognises the awards the registry generalizes by their name', function () {
     expect(Award::factory()->make(['name' => Award::STATE_PRIZE_NAME])->isStatePrize())->toBeTrue()
@@ -168,6 +168,14 @@ it('names the Hero of Ukraine page after the title alone', function () {
         ->assertOk()
         ->assertSee('Звання Герой України')
         ->assertDontSee('Нагороджені звання Герой України');
+});
+
+it('names the honorary title page after the award alone', function () {
+    $award = Award::factory()->create(['name' => 'Заслужений лікар України']);
+    livewire(ViewAward::class, ['record' => $award->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Заслужений лікар України')
+        ->assertDontSee('Присвоєно');
 });
 
 it('shows statute for the Hero of Ukraine title and orders', function (string $name) {
@@ -278,4 +286,44 @@ it('filters the awards by state award type', function () {
         ->filterTable('type', [AwardType::Order->value, AwardType::Medal->value])
         ->assertCanSeeTableRecords([$order, $medal])
         ->assertCanNotSeeTableRecords([$hero]);
+});
+
+it('shows the prize name alone on the state prize page', function () {
+    $award = Award::factory()->create(['name' => Award::STATE_PRIZE_NAME]);
+    Awardee::factory()->for($award, 'award')->create();
+
+    $this->get(AwardResource::getUrl('view', ['record' => $award]))
+        ->assertOk()
+        ->assertSee(Award::STATE_PRIZE_NAME)
+        ->assertDontSee('Присуджена');
+});
+
+it('titles the awardees table after the award', function (string $name, string $heading) {
+    Filament::bootCurrentPanel();
+
+    $award = Award::factory()->create(['name' => $name]);
+    Awardee::factory()->for($award, 'award')->create();
+
+    expect(AwardeesRelationManager::getTitle($award, ViewAward::class))->toBe($heading);
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $award,
+        'pageClass' => ViewAward::class,
+    ])
+        ->assertOk()
+        ->assertSee($heading);
+})->with([
+    'state prize' => [Award::STATE_PRIZE_NAME, 'Лауреати'],
+    'honorary title' => [Award::HONORARY_TITLE_NAME, 'Удостоєні звання'],
+    'hero of Ukraine' => [Award::HERO_OF_UKRAINE_NAME, 'Герої України'],
+    'order' => ['орденом «За мужність» ІІІ ступеня', 'Нагороджені'],
+    'medal' => ['медаллю «За врятоване життя»', 'Нагороджені'],
+]);
+
+it('capitalizes the first letter of the award name in the table', function () {
+    $award = Award::factory()->create(['name' => 'орден «За мужність» ІІІ ступеня']);
+
+    livewire(ListAwards::class)
+        ->loadTable()
+        ->assertTableColumnFormattedStateSet('name', 'Орден «За мужність» ІІІ ступеня', $award);
 });

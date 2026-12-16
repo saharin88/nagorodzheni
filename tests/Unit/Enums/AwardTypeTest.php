@@ -24,7 +24,10 @@ it('determines the award type from the award name', function (string $name, Awar
     'medal' => ['медаллю «За врятоване життя»', AwardType::Medal],
     'named firearm' => ['відзнакою «Іменна вогнепальна зброя»', AwardType::NamedFirearm],
     'honorary title' => [Award::HONORARY_TITLE_NAME, AwardType::HonoraryTitle],
+    'split honorary title' => ['Заслужений лікар України', AwardType::HonoraryTitle],
+    'mother heroine' => ['Мати-героїня', AwardType::HonoraryTitle],
     'state prize' => [Award::STATE_PRIZE_NAME, AwardType::StatePrize],
+    'national prize' => ['Національна премія України імені Тараса Шевченка', AwardType::StatePrize],
     'presidential distinction' => ['відзнакою Президента України «Золоте серце»', AwardType::PresidentialDistinction],
 ]);
 

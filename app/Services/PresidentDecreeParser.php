@@ -169,7 +169,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      * The description of a decree that confers honorary titles names them, as in
      * "Про присвоєння почесних звань працівникам ...".
      *
-     * An honorary title is a state award as well, so such decrees are imported
+     * Ан honorary title is a state award as well, so such decrees are imported
      * along with the decrees about orders and medals. The site mistypes the
      * conferral word from time to time, so the vowel before the doubled "н" is
      * optional here too.
@@ -220,17 +220,6 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private const string AMENDED_POSITION_PATTERN = '/позицію\s*[«“„"]/u';
 
     /**
-     * The paragraph that opens the list of honorary titles rather than naming one,
-     * as in "Присвоїти почесні звання:", or names the single title of the decree
-     * in the same sentence, as in `Присвоїти почесне звання “Заслужений юрист
-     * України”`.
-     *
-     * The system records every honorary title under the single award named by this
-     * paragraph, so the titles themselves are never award names.
-     */
-    private const string HONORARY_TITLE_GROUP_PATTERN = '/^почесн\p{L}*\s+званн\p{L}*(?:\s+[«“„"”‟][^«»“”„‟"]*[»“”„"‟])?$/u';
-
-    /**
      * A decree that confers honorary titles writes every title in quotes on a line
      * of its own, as in "«НАРОДНИЙ АРТИСТ УКРАЇНИ»", and the awardees follow it.
      * The line names no awardee, so it is skipped. The site types the quotes
@@ -238,17 +227,44 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      */
     private const string HONORARY_TITLE_HEADING_PATTERN = '/^[«“„"”‟][^«»“”„‟"]+[»“”„"‟]\s*[:.]?$/u';
 
-    /** The single award every honorary title is recorded under. */
-    private const string HONORARY_TITLE_AWARD = Award::HONORARY_TITLE_NAME;
+    /**
+     * The marker an awarding paragraph that opens the honorary title group is read with.
+     *
+     * The titles themselves follow the paragraph as headings, so the paragraph carries
+     * no award of its own.
+     */
+    private const string HONORARY_TITLE_MARKER = '__honorary_title__';
+
+    /**
+     * The corrected spellings of the honorary titles the site mistypes.
+     *
+     * @var array<string, string>
+     */
+    private const array HONORARY_TITLE_ALIASES = [
+        'заслужении артист україни' => 'заслужений артист україни',
+        'заслужений діяч мистетв україни' => 'заслужений діяч мистецтв україни',
+        'заслужений діяч науки і техніки україні' => 'заслужений діяч науки і техніки україни',
+        'заслужений машинобудівник ykpaїни' => 'заслужений машинобудівник україни',
+        'заслужений працвник фізичної культури і спорту україни' => 'заслужений працівник фізичної культури і спорту україни',
+        'заслужений працівник куль тури україни' => 'заслужений працівник культури україни',
+        'заслужений працівник культури' => 'заслужений працівник культури україни',
+        'заслужений працівник фізичної культури та спорту україни' => 'заслужений працівник фізичної культури і спорту україни',
+        'заслужений працівник фізічної культури і спорту україни' => 'заслужений працівник фізичної культури і спорту україни',
+        'заслуженим машинобудівник україни' => 'заслужений машинобудівник україни',
+        'заслуженим працівник культури україни' => 'заслужений працівник культури україни',
+        'заслуженим працівник освіти україни' => 'заслужений працівник освіти україни',
+        'заслуженим працівник соціальної сфери україни' => 'заслужений працівник соціальної сфери україни',
+        'заслуженим працівник сільського господарства україни' => 'заслужений працівник сільського господарства україни',
+        'заслуженим юрист україни' => 'заслужений юрист україни',
+        'заслуженний лікар україни' => 'заслужений лікар україни',
+        'заслужний юрист україни' => 'заслужений юрист україни',
+    ];
 
     /**
      * The verb a decree that approves a state prize opens its award paragraph with,
      * as in "Присудити премії Президента України для молодих вчених 2026 року:".
      */
     private const string PRIZE_AWARD_VERB = 'Присудити';
-
-    /** The single award every state prize is recorded under. */
-    private const string PRIZE_AWARD = Award::STATE_PRIZE_NAME;
 
     /**
      * The description of a decree that approves a state prize names the prize, as in
@@ -308,12 +324,12 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      * laureate, as in "режисерці ЖУРБІ Ользі Миколаївні".
      *
      * A name that follows a whole description closes that description rather than naming
-     * a laureate, as in "… Інституту металофізики імені Г.В.Курдюмова НАН України", where
-     * the capitals are the abbreviation of the academy.
+     * a laureate, as in "… Інституту металофізики імені Г.В.Курдюмова НАН України", де
+     * великі літери є абревіатурою академії.
      *
      * The decrees write a rank before a name as a short label of at most four words
      * ("кінорежисеру та сценаристу"), while a description that runs into capitals takes
-     * eight and more, so the cap keeps the two apart with room to spare.
+     * eight and більше, so the cap keeps the two apart with room to spare.
      */
     private const int PRIZE_LABEL_WORDS = 5;
 
@@ -343,7 +359,8 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private array $amendedDecreesCache = [];
 
     public function __construct(
-        private readonly DecreeHtmlFetcher $htmlFetcher
+        private readonly DecreeHtmlFetcher $htmlFetcher,
+        private readonly AwardNameNormalizer $awardNameNormalizer,
     ) {}
 
     public function getDecreeNumber(string $decreeUrl): string
@@ -433,7 +450,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
 
         if (
             ! str_contains($haystack, self::STATE_AWARDS_DESCRIPTION_MARKER)
-            && ! str_contains($haystack, self::HERO_OF_UKRAINE_DESCRIPTION_MARKER)
+            && ! str_contains($haystack, self::HERO_OF_UKРАЇНЕ_DESCRIPTION_MARKER)
             && preg_match(self::HONORARY_TITLE_DESCRIPTION_PATTERN, $haystack) !== 1
             && preg_match(self::AWARDING_DESCRIPTION_PATTERN, $haystack) !== 1
             && ! $this->isPrizeDescription($haystack)
@@ -559,20 +576,27 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
 
         $blocks = $this->readBlocks($articleBody);
 
+        $prizeAwardName = $this->isPrizeDescription($haystack)
+            ? $this->resolvePrizeAwardName($document)
+            : null;
+
         $awardees = [];
         $award = '';
         $hasAwardStarted = false;
         $isHonoraryTitleSection = false;
+        $honoraryTitle = null;
         $blockCount = count($blocks);
 
         for ($index = 0; $index < $blockCount; $index++) {
             $text = $blocks[$index];
 
             if ($isHonoraryTitleSection && $this->isHonoraryTitleHeading($text)) {
+                $honoraryTitle = $this->normalizeHonoraryTitleName($text);
+
                 continue;
             }
 
-            $awardParagraph = $this->parseAwardParagraph($text);
+            $awardParagraph = $this->parseAwardParagraph($text, $prizeAwardName);
 
             if ($awardParagraph === null) {
                 if (! $hasAwardStarted) {
@@ -585,20 +609,28 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                 $awardeeText = $awardParagraph['awardee'] ?? '';
                 $award = $awardParagraph['award'];
 
-                if ($awardeeText === '' && $award !== self::PRIZE_AWARD) {
-                    [$award, $index] = $this->joinAwardContinuation($award, $blocks, $index);
+                $isHonoraryParagraph = $this->isHonoraryAwardingParagraph($text);
+
+                if ($isHonoraryParagraph) {
+                    $isHonoraryTitleSection = true;
+                    $honoraryTitle = $award === self::HONORARY_TITLE_MARKER ? null : $award;
+                } else {
+                    $isHonoraryTitleSection = false;
+                    $honoraryTitle = null;
                 }
 
-                $isHonoraryTitleSection = $award === self::HONORARY_TITLE_AWARD;
+                if ($awardeeText === '' && ! $isHonoraryParagraph && ($prizeAwardName === null || $award !== $prizeAwardName)) {
+                    [$award, $index] = $this->joinAwardContinuation($award, $blocks, $index);
+                }
 
                 if ($awardeeText === '') {
                     continue;
                 }
             }
 
-            // Every state prize is recorded under the single award the paragraph names,
-            // and its laureates follow the prize rules instead of the award ones.
-            if ($award === self::PRIZE_AWARD) {
+            // Every state prize of the decree is recorded under its own award, and its
+            // laureates follow the prize rules instead of the award ones.
+            if ($prizeAwardName !== null && $award === $prizeAwardName) {
                 foreach ($this->parsePrizeEntry($awardeeText) as $prizeAwardee) {
                     $awardees[] = [
                         'full_name' => $prizeAwardee['full_name'],
@@ -611,7 +643,10 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                 continue;
             }
 
-            $awardee = $this->parseAwardee($awardeeText, $award);
+            $awardee = $this->parseAwardee(
+                $awardeeText,
+                $isHonoraryTitleSection ? ($honoraryTitle ?? $award) : $award,
+            );
 
             if ($awardee !== null) {
                 $awardees[] = $awardee;
@@ -724,8 +759,8 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      * line splits the paragraph into blocks.
      *
      * A decree also breaks a long awardee line in the middle, as in "… старшому науковому
-     * співробітнику Інституту металофізики<br />ім. Г.В.Курдюмова", and such a
-     * continuation carries no awardee, so it stays in the block with a space.
+     * співробітнику Інституту металофізики<br />ім. Г.В.Курдюмова", and such а
+     * continuation carries no awardee, so it stays in the block з a space.
      *
      * @param  list<string>  $blocks
      */
@@ -768,7 +803,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                 : [$text];
             foreach ($parts as $part) {
                 $lastKey = array_key_last($blockLines);
-                if ($lastKey !== null && ! $this->startsAwardeeLine($part)) {
+                if ($lastKey !== null && ! $this->startsAwardeeLine($part) && ! $this->isHonoraryTitleHeading($part)) {
                     $blockLines[$lastKey] .= ' '.$part;
 
                     continue;
@@ -816,7 +851,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      *
      * @return array{award: string, awardee: string|null}|null
      */
-    private function parseAwardParagraph(string $text): ?array
+    private function parseAwardParagraph(string $text, ?string $prizeAwardName = null): ?array
     {
         if (preg_match(self::AWARD_PARAGRAPH_PATTERN, $text, $matches) !== 1) {
             return null;
@@ -827,24 +862,142 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         // the text the laureates are read from.
         if ($matches['verb'] === self::PRIZE_AWARD_VERB) {
             return [
-                'award' => self::PRIZE_AWARD,
+                'award' => $prizeAwardName ?? $this->parsePrizeAwardName($matches['award']),
                 'awardee' => $this->stripPrizeDesignation($text),
             ];
         }
 
         $inline = $this->splitInlineAwardee($matches['award']);
+        $awardText = $inline === null ? $matches['award'] : $inline['award'];
+        $honoraryTitle = $this->parseHonoraryAwardText($awardText);
 
-        if ($inline === null) {
+        if ($honoraryTitle !== null) {
             return [
-                'award' => $this->normalizeAwardName($text),
-                'awardee' => null,
+                'award' => $honoraryTitle === '' ? self::HONORARY_TITLE_MARKER : $honoraryTitle,
+                'awardee' => $inline['awardee'] ?? null,
             ];
         }
 
         return [
-            'award' => $this->normalizeAwardName($inline['award']),
-            'awardee' => $inline['awardee'],
+            'award' => $this->normalizeAwardName($inline === null ? $text : $inline['award']),
+            'awardee' => $inline['awardee'] ?? null,
         ];
+    }
+
+    /**
+     * Read the award name of a state prize out of the awarding paragraph.
+     */
+    private function parsePrizeAwardName(string $awardText): string
+    {
+        $award = Str::squish((string) preg_replace(self::AWARD_VERB_PATTERN, '', $awardText));
+        $award = (string) preg_replace('/\s+\d{4}\s+року.*$/u', '', $award);
+        $award = trim($award, " \t\n\r\0\x0B:;,.");
+
+        return $this->normalizePrizeAwardName($award);
+    }
+
+    /**
+     * Read the name of the state prize the decree confers from its description.
+     */
+    private function resolvePrizeAwardName(HTMLDocument $document): string
+    {
+        $description = trim((string) $document->querySelector('meta[name="description"]')?->getAttribute('content'));
+
+        if ($description === '') {
+            $description = trim((string) $document->querySelector('.short_desc p')?->textContent);
+        }
+
+        $description = Str::squish(str_replace("\u{200B}", '', $description));
+
+        if (preg_match('/^Про\s+присудження\s+(?<award>.+)$/ui', $description, $matches) !== 1) {
+            $description = Str::squish((string) preg_replace('/^[^\p{L}]*ПРО\s+ПРИСУДЖЕННЯ/iu', '', $description));
+
+            return $this->normalizePrizeAwardName(
+                (string) preg_replace('/\s+\d{4}\s+року$/u', '', trim($description))
+            );
+        }
+
+        $award = (string) preg_replace('/\s+\d{4}\s+року$/u', '', trim($matches['award']));
+
+        return $this->normalizePrizeAwardName($award);
+    }
+
+    /**
+     * Normalise the name of a state prize to the singular official wording.
+     */
+    private function normalizePrizeAwardName(string $award): string
+    {
+        $award = str_replace(
+            ['Державних премій', 'Державної премії', 'Національної премії'],
+            ['Державна премія', 'Державна премія', 'Національна премія'],
+            Str::squish($award),
+        );
+
+        return trim($award, " \t\n\r\0\x0B:;,.");
+    }
+
+    /**
+     * Read the honorary title a paragraph names, if it confers honorary titles at all.
+     *
+     * An empty string means the paragraph opens the list of honorary titles rather than
+     * names one of them; null means the paragraph is not about honorary titles.
+     */
+    private function parseHonoraryAwardText(string $awardText): ?string
+    {
+        $text = Str::squish($awardText);
+
+        if (preg_match('/^почесн\p{L}*\s+зван\p{L}*/iu', $text) !== 1) {
+            return null;
+        }
+
+        $remainder = (string) preg_replace('/^почесн\p{L}*\s+зван\p{L}*/iu', '', $text);
+        $remainder = $this->stripHonoraryTitleQuotes($remainder);
+        $remainder = trim($remainder, " \t\n\r\0\x0B:;,.");
+
+        if ($remainder === '') {
+            return '';
+        }
+
+        return $this->normalizeHonoraryTitleName($remainder);
+    }
+
+    /**
+     * Tell whether the awarding paragraph opens the list of honorary titles.
+     */
+    private function isHonoraryAwardingParagraph(string $text): bool
+    {
+        return preg_match('/^(?:\d+\.\s*)?Присвоїти\s+почесн\p{L}*\s+зван\p{L}*/iu', $text) === 1;
+    }
+
+    /**
+     * Normalise the spelling and the casing of an honorary title.
+     */
+    private function normalizeHonoraryTitleName(string $raw): string
+    {
+        $name = $this->stripHonoraryTitleQuotes($raw);
+        $name = trim($name, " \t\n\r\0\x0B:;,.");
+        $name = (string) preg_replace('/[’ʼ`‘]/u', "'", $name);
+        $name = mb_strtolower(Str::squish($name));
+        $name = self::HONORARY_TITLE_ALIASES[$name] ?? $name;
+
+        if ($name === 'мати-героїня') {
+            return 'Мати-героїня';
+        }
+
+        $name = (string) preg_replace('/ україни$/u', ' України', $name);
+
+        return mb_strtoupper(mb_substr($name, 0, 1)).mb_substr($name, 1);
+    }
+
+    /**
+     * Strip the quotation marks a decree wraps around an honorary title.
+     */
+    private function stripHonoraryTitleQuotes(string $text): string
+    {
+        $text = str_replace(['«', '»', '“', '”', '„', '‟'], '"', trim($text));
+        $text = (string) preg_replace('/^["\'‘’`]+|["\'‘’`]+$/u', '', $text);
+
+        return trim($text);
     }
 
     /**
@@ -864,7 +1017,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      */
     private function joinAwardContinuation(string $award, array $blocks, int $index): array
     {
-        if ($award === self::HONORARY_TITLE_AWARD || preg_match(self::AWARD_QUOTE_PATTERN, $award) === 1) {
+        if ($award === self::HONORARY_TITLE_MARKER || preg_match(self::AWARD_QUOTE_PATTERN, $award) === 1) {
             return [$award, $index];
         }
 
@@ -886,7 +1039,20 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      */
     private function isHonoraryTitleHeading(string $text): bool
     {
-        return preg_match(self::HONORARY_TITLE_HEADING_PATTERN, $text) === 1;
+        $text = trim($text);
+
+        if (preg_match('/^(?:\d+\.\s*)?(?:Присвоїти|Нагородити|Присудити|Установити|Президент|ПОСТАНОВЛЯЮ|постановляю)(?!\p{L})/iu', $text) === 1) {
+            return false;
+        }
+
+        if (preg_match(self::HONORARY_TITLE_HEADING_PATTERN, $text) === 1) {
+            return true;
+        }
+
+        return preg_match('/\p{Ll}/u', $text) === 0
+            && preg_match('/[А-ЯІЇЄҐ]/u', $text) === 1
+            && preg_match('/\s/u', $text) === 1
+            && preg_match('/^[А-ЯІЇЄҐ’\'ʼ`"“”„‟.\-–—\s]+$/u', $text) === 1;
     }
 
     /**
@@ -1520,8 +1686,8 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      * Святослава Івановича – співака", or behind the label of its rank, as in "режисерці
      * ЖУРБІ Ользі Миколаївні". A name that follows a whole description closes that
      * description rather than naming a laureate, as in "… Інституту металофізики імені
-     * Г.В.Курдюмова НАН України", where the capitals are the abbreviation of the academy
-     * and not a surname.
+     * Г.В.Курдюмова НАН України", де
+     * великі літери є абревіатурою академії.
      *
      * @return list<array{full_name: string, offset: int}>
      */
@@ -1584,11 +1750,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         $awardName = rtrim($awardName, ': ');
 
         if (preg_match(self::HERO_OF_UKRAINE_AWARD_PATTERN, $awardName) === 1) {
-            return self::HERO_OF_UKRAINE_AWARD;
-        }
-
-        if (preg_match(self::HONORARY_TITLE_GROUP_PATTERN, $awardName) === 1) {
-            return self::HONORARY_TITLE_AWARD;
+            return self::HERO_OF_UKРАЇНЕ_AWARD;
         }
 
         return $this->normalizeAwardQuotes($awardName);

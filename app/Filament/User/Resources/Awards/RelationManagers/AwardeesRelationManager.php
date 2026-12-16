@@ -86,6 +86,25 @@ class AwardeesRelationManager extends RelationManager
     }
 
     /**
+     * Title the awardees table.
+     *
+     * A state prize honours laureates, an honorary title is conferred, and the Hero of
+     * Ukraine title names its holders heroes, so each of them carries its own wording
+     * instead of the general one.
+     *
+     * @param  Award&Model  $ownerRecord
+     */
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return match (true) {
+            $ownerRecord->isStatePrize() => __('Laureates'),
+            $ownerRecord->isHonoraryTitle() => __('Awarded the title'),
+            $ownerRecord->isHeroOfUkraine() => __('Heroes of Ukraine'),
+            default => __('Awardees'),
+        };
+    }
+
+    /**
      * @param  Award&Model  $ownerRecord
      */
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool

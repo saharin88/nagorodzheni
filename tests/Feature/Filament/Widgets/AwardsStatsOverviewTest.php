@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awardees\AwardeeResource as UserAwardeeResource;
 use App\Filament\User\Resources\Awards\AwardResource as UserAwardResource;
@@ -143,4 +144,117 @@ it('links every award to its own page in a panel that has one', function () {
         ->assertOk()
         ->assertSeeHtml('href="'.e($awardUrl).'"')
         ->assertDontSeeHtml('href="'.e($awardeesUrl).'"');
+});
+
+it('aggregates the honorary titles into one stat card', function () {
+    $doctor = Award::factory()->create([
+        'name' => 'Заслужений лікар України',
+        'type' => AwardType::HonoraryTitle,
+        'sort' => 1,
+    ]);
+    $artist = Award::factory()->create([
+        'name' => 'Народний артист України',
+        'type' => AwardType::HonoraryTitle,
+        'sort' => 2,
+    ]);
+
+    Awardee::factory()->count(2)->for($doctor, 'award')->create();
+    Awardee::factory()->for($artist, 'award')->create(['is_posthumous' => true]);
+
+    livewire(AwardsStatsOverview::class)
+        ->assertOk()
+        ->assertSeeInOrder(['Почесні звання України', '3', '(1 посмертно)'])
+        ->assertDontSee('Заслужений лікар України')
+        ->assertDontSee('Народний артист України');
+});
+
+it('aggregates the state prizes into one stat card', function () {
+    $shevchenko = Award::factory()->create([
+        'name' => 'Національна премія України імені Тараса Шевченка',
+        'type' => AwardType::StatePrize,
+        'sort' => 1,
+    ]);
+    $dovzhenko = Award::factory()->create([
+        'name' => 'Державна премія України імені Олександра Довженка',
+        'type' => AwardType::StatePrize,
+        'sort' => 2,
+    ]);
+
+    Awardee::factory()->for($shevchenko, 'award')->create();
+    Awardee::factory()->for($dovzhenko, 'award')->create(['is_posthumous' => true]);
+
+    livewire(AwardsStatsOverview::class)
+        ->assertOk()
+        ->assertSeeInOrder(['Державні премії України', '2', '(1 посмертно)'])
+        ->assertDontSee('Національна премія України імені Тараса Шевченка')
+        ->assertDontSee('Державна премія України імені Олександра Довженка');
+});
+
+it('links the aggregated stat to the awardees filtered by the award type', function () {
+    $award = Award::factory()->create([
+        'name' => 'Заслужений лікар України',
+        'type' => AwardType::HonoraryTitle,
+    ]);
+    Awardee::factory()->for($award, 'award')->create();
+
+    $url = AwardeeResource::getFilteredIndexUrl([
+        'award_type' => [AwardType::HonoraryTitle->value],
+    ]);
+
+    livewire(AwardsStatsOverview::class)
+        ->assertOk()
+        ->assertSeeHtml('href="'.e($url).'"')
+        ->assertDontSeeHtml('href="'.e(AwardeeResource::getFilteredIndexUrl(['award' => [$award->getKey()]])).'"');
+});
+
+it('links the aggregated stat of the user panel to the filtered awardees of that panel', function () {
+    Filament::setCurrentPanel('user');
+
+    $award = Award::factory()->create([
+        'name' => 'Заслужений лікар України',
+        'type' => AwardType::HonoraryTitle,
+    ]);
+    Awardee::factory()->for($award, 'award')->create();
+
+    $url = UserAwardeeResource::getFilteredIndexUrl([
+        'award_type' => [AwardType::HonoraryTitle->value],
+    ]);
+
+    livewire(AwardsStatsOverview::class)
+        ->assertOk()
+        ->assertSeeHtml('href="'.e($url).'"')
+        ->assertDontSeeHtml('href="'.e(UserAwardResource::getUrl('view', ['record' => $award])).'"');
+});
+
+it('renders the emblem of the generalized award on the aggregated cards', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('award-images/award-29.webp', 'image');
+    Storage::disk('public')->put('award-images/award-278.webp', 'image');
+
+    $title = Award::factory()->create([
+        'name' => 'Заслужений лікар України',
+        'type' => AwardType::HonoraryTitle,
+    ]);
+    $prize = Award::factory()->create([
+        'name' => 'Державна премія України в галузі освіти',
+        'type' => AwardType::StatePrize,
+    ]);
+
+    Awardee::factory()->for($title, 'award')->create();
+    Awardee::factory()->for($prize, 'award')->create();
+
+    livewire(AwardsStatsOverview::class)
+        ->assertOk()
+        ->assertSeeHtml('src="'.e(Storage::disk('public')->url('award-images/award-29.webp')).'?v=')
+        ->assertSeeHtml('src="'.e(Storage::disk('public')->url('award-images/award-278.webp')).'?v=');
+});
+
+it('capitalizes the first letter of the award name in the stats', function () {
+    $award = Award::factory()->create(['name' => 'орден «За мужність» ІІІ ступеня']);
+    Awardee::factory()->for($award, 'award')->create();
+
+    livewire(AwardsStatsOverview::class)
+        ->assertOk()
+        ->assertSee('Орден «За мужність» ІІІ ступеня')
+        ->assertDontSee('орден «За мужність» ІІІ ступеня');
 });

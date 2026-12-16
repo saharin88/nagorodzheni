@@ -10,6 +10,7 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
 use Filament\Tables\View\TablesRenderHook;
@@ -20,6 +21,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Livewire\Livewire;
 
 /**
  * Public, read-only copy of the admin panel, served from the project root.
@@ -59,7 +61,15 @@ class UserPanelProvider extends PanelProvider
             // keeps its default table headers.
             ->renderHook(
                 TablesRenderHook::TOOLBAR_START,
-                fn (): View => view('filament.tables.relation-managers.awardees-heading'),
+                function (): View {
+                    $relationManager = Livewire::current();
+
+                    return view('filament.tables.relation-managers.awardees-heading', [
+                        'title' => $relationManager instanceof RelationManager
+                            ? $relationManager::getTitle($relationManager->getOwnerRecord(), $relationManager->getPageClass())
+                            : __('Awardees'),
+                    ]);
+                },
                 scopes: [
                     AwardAwardeesRelationManager::class,
                     DecreeAwardeesRelationManager::class,

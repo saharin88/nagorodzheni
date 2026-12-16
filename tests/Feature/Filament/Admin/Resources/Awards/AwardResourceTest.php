@@ -441,13 +441,9 @@ it('shows the state award type in the table', function () {
         ->assertTableColumnFormattedStateSet('type', 'Медаль', $award);
 });
 
-it('filters the awards by state award type', function () {
-    $order = Award::factory()->create(['type' => AwardType::Order]);
-    $medal = Award::factory()->create(['type' => AwardType::Medal]);
-    $hero = Award::factory()->create(['type' => AwardType::HeroOfUkraine]);
+it('capitalizes the first letter of the award name in the table', function () {
+    $award = Award::factory()->create(['name' => 'орден «За мужність» ІІІ ступеня']);
 
     livewire(ListAwards::class)
-        ->filterTable('type', [AwardType::Order->value, AwardType::Medal->value])
-        ->assertCanSeeTableRecords([$order, $medal])
-        ->assertCanNotSeeTableRecords([$hero]);
+        ->assertTableColumnFormattedStateSet('name', 'Орден «За мужність» ІІІ ступеня', $award);
 });

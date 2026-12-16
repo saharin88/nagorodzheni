@@ -16,6 +16,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Lists the awardees of a single decree for the visitors of the public panel.
@@ -29,6 +30,14 @@ class AwardeesRelationManager extends RelationManager
     use RestrictsFileUploadsToSchemaComponents;
 
     protected static string $relationship = 'awardees';
+
+    /**
+     * Title the awardees table of the decree.
+     */
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('Awardees');
+    }
 
     public function table(Table $table): Table
     {

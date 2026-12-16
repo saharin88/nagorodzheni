@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 
 /**
- * The parser hands the names over in the genitive case, exactly as the decree writes them.
+ * The parser hands the award names over in the canonical form the registry stores.
  *
  * @return list<array{full_name: string, rank: string, award: string, is_posthumous: bool}>
  */
@@ -22,13 +22,13 @@ function parsedAwardees(): array
         [
             'full_name' => 'СИДОРА Юрія Васильовича',
             'rank' => 'капітана',
-            'award' => 'орденом Богдана Хмельницького ІІ ступеня',
+            'award' => 'орден Богдана Хмельницького ІІ ступеня',
             'is_posthumous' => true,
         ],
         [
             'full_name' => 'ВОВЧЕНКА Олександра Євгеновича',
             'rank' => 'молодшого лейтенанта',
-            'award' => 'відзнакою Президента України “Хрест бойових заслуг”',
+            'award' => 'відзнака Президента України «Хрест бойових заслуг»',
             'is_posthumous' => false,
         ],
     ];
@@ -46,8 +46,8 @@ it('imports the awardees of the decree with their awards', function () {
 
     expect(app(DecreeAwardeeImporter::class)->import($decree))->toBe(2);
 
-    $posthumousAward = Award::query()->where('name', 'орденом Богдана Хмельницького ІІ ступеня')->firstOrFail();
-    $award = Award::query()->where('name', 'відзнакою Президента України “Хрест бойових заслуг”')->firstOrFail();
+    $posthumousAward = Award::query()->where('name', 'орден Богдана Хмельницького ІІ ступеня')->firstOrFail();
+    $award = Award::query()->where('name', 'відзнака Президента України «Хрест бойових заслуг»')->firstOrFail();
 
     $this->assertDatabaseHas('awardees', [
         'decree_id' => $decree->getKey(),
@@ -125,7 +125,7 @@ it('reuses the award that another decree already introduced', function () {
     $importer->import($firstDecree);
     $importer->import($secondDecree);
 
-    $sharedAward = Award::query()->where('name', 'орденом Богдана Хмельницького ІІ ступеня')->firstOrFail();
+    $sharedAward = Award::query()->where('name', 'орден Богдана Хмельницького ІІ ступеня')->firstOrFail();
 
     expect(Award::query()->count())->toBe(2)
         ->and($sharedAward->awardees()->count())->toBe(2);
@@ -169,4 +169,44 @@ it('lets a parser failure bubble up so the caller can report it', function () {
         ->toThrow(DecreeParseException::class, 'Unable to parse decree awardees');
 
     $this->assertDatabaseCount('awardees', 0);
+});
+
+it('normalizes the award name the parser hands over', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([[
+            'full_name' => 'БЕКМАНА Марка',
+            'rank' => 'Спеціального старшого радника',
+            'award' => 'відзнакою Президента України “Золоте cepцe”',
+            'is_posthumous' => false,
+        ]]);
+    app(DecreeAwardeeImporter::class)->import($decree);
+    $award = Award::query()->sole();
+    expect($award->name)->toBe('відзнака Президента України «Золоте серце»')
+        ->and($award->type)->toBe(AwardType::PresidentialDistinction);
+});
+
+it('reuses an award stored in another spelling instead of creating a duplicate', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+    $storedAward = Award::factory()->create([
+        'name' => 'орденом «За мужність» ІІІ ступеня',
+        'type' => AwardType::Order,
+    ]);
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([[
+            'full_name' => 'АНІНА Руслана Юрійовича',
+            'rank' => 'учасника бойових дій',
+            'award' => 'орден «За мужність» ІІІ ступеня',
+            'is_posthumous' => false,
+        ]]);
+    app(DecreeAwardeeImporter::class)->import($decree);
+    expect(Award::query()->count())->toBe(1)
+        ->and(Award::query()->sole()->is($storedAward))->toBeTrue()
+        ->and($storedAward->awardees()->count())->toBe(1);
 });
