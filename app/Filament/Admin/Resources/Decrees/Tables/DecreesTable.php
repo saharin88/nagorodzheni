@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Decrees\Tables;
 use App\Exceptions\AwardeeNameInflectionException;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\AwardTypeFilter;
 use App\Models\Decree;
 use App\Services\DecreeAwardeeImporter;
@@ -54,6 +55,12 @@ class DecreesTable
                     ): Builder => $query->whereNotNull('applied_at'),
                 ]))
             ->columns([
+                TextColumn::make('id')
+                    ->label('ID')
+                    ->alignCenter()
+                    ->sortable()
+                    ->copyable()
+                    ->toggleable(),
                 TextColumn::make('number')
                     ->label(__('Decree number'))
                     ->alignCenter()
@@ -181,6 +188,9 @@ class DecreesTable
                     ->iconSize(IconSize::Small)
                     ->label(__('Sources')),
                 ActionGroup::make([
+                    Action::make('edit')
+                        ->icon(Heroicon::OutlinedPencilSquare)
+                        ->url(fn (Decree $record): string => DecreeResource::getUrl('edit', ['record' => $record])),
                     Action::make('importAwardees')
                         ->label(__('Import awardees and awards'))
                         ->visible(fn (Decree $record

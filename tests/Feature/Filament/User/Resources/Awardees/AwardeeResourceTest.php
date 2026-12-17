@@ -323,3 +323,11 @@ it('does not resolve an awardee by the sequential identifier', function () {
 
     $this->get('/'.AwardeeResource::getSlug()."/{$awardee->getKey()}")->assertNotFound();
 });
+
+it('hides the wikipedia biography block when no cached lead is available', function () {
+    $awardee = Awardee::factory()->create();
+
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertDontSee('Біографія з Вікіпедії');
+});

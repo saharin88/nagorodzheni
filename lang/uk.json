@@ -239,5 +239,13 @@
     "Presidential distinction": "Президентська відзнака",
     "Unable to determine the state award type from its name: :name": "Не вдалося визначити вид державної нагороди за її назвою: :name",
     "Honorary titles of Ukraine": "Почесні звання України",
-    "State prizes of Ukraine": "Державні премії України"
+    "State prizes of Ukraine": "Державні премії України",
+    "Biography from Wikipedia": "Біографія з Вікіпедії",
+    "Read full article on Wikipedia": "Читати повну статтю у Вікіпедії",
+    "Wikipedia article image": "Зображення зі статті Вікіпедії",
+    "No awardee records match the given filters.": "За вказаними фільтрами не знайдено жодного запису нагородженого.",
+    "Awardee records queued for Wikipedia sync: :count": "Записів нагороджених поставлено в чергу синхронізації Вікіпедії: :count",
+    "Queued jobs: :count": "Поставлено в чергу завдань: :count",
+    "The --:option option must be a positive integer.": "Опція --:option має бути додатним цілим числом.",
+    "Wikipedia profiles synchronization job failed.": "Завдання синхронізації профілів Вікіпедії завершилось помилкою."
 }

@@ -2,6 +2,7 @@
 
 use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\Admin\Resources\Awardees\Pages\EditAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\ListAwardees;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
@@ -207,16 +208,16 @@ it('validates awardee form fields on create', function () {
         ]);
 });
 
-it('does not register separate create and edit pages', function () {
+it('registers the edit page and keeps create in the modal flow', function () {
     $awardee = Awardee::factory()->create();
 
-    $index = AwardeeResource::getUrl('index', isAbsolute: false);
+    expect(AwardeeResource::hasPage('create'))->toBeFalse()
+        ->and(AwardeeResource::hasPage('edit'))->toBeTrue();
 
-    $this->get($index.'/create')->assertNotFound();
-    $this->get($index."/{$awardee->getKey()}/edit")->assertNotFound();
+    $this->get(AwardeeResource::getUrl('edit', ['record' => $awardee]))->assertOk();
 });
 
-it('edits an awardee from the modal table action', function () {
+it('edits an awardee from the edit page', function () {
     $originalDecree = Decree::factory()->create();
     $originalAward = Award::factory()->create(['name' => 'Герой України']);
     $newAward = Award::factory()->create(['name' => 'Орден Богдана Хмельницького']);
@@ -230,14 +231,15 @@ it('edits an awardee from the modal table action', function () {
         'is_posthumous' => false,
     ]);
 
-    livewire(ListAwardees::class)
-        ->mountAction(TestAction::make('edit')->table($awardee))
-        ->set('mountedActions.0.data.full_name', 'Іваненко Іван Петрович')
-        ->set('mountedActions.0.data.full_name_nominative', 'Іваненко Іван Петрович')
-        ->set('mountedActions.0.data.rank', 'майор')
-        ->set('mountedActions.0.data.award_id', $newAward->getKey())
-        ->set('mountedActions.0.data.is_posthumous', true)
-        ->callMountedAction()
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->fillForm([
+            'full_name' => 'Іваненко Іван Петрович',
+            'full_name_nominative' => 'Іваненко Іван Петрович',
+            'rank' => 'майор',
+            'award_id' => $newAward->getKey(),
+            'is_posthumous' => true,
+        ])
+        ->call('save')
         ->assertHasNoFormErrors();
 
     $awardee->refresh();

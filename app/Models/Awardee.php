@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Decree $decree
  * @property-read Award $award
+ * @property-read WikipediaProfile|null $wikipediaProfile
  */
 #[Fillable(['decree_id', 'award_id', 'full_name', 'full_name_nominative', 'rank', 'is_posthumous'])]
 #[ObservedBy(AwardeeObserver::class)]
@@ -56,6 +58,16 @@ class Awardee extends Model
     public function award(): BelongsTo
     {
         return $this->belongsTo(Award::class);
+    }
+
+    /**
+     * The cached lead and image of the person's Wikipedia article.
+     *
+     * @return HasOne<WikipediaProfile, $this>
+     */
+    public function wikipediaProfile(): HasOne
+    {
+        return $this->hasOne(WikipediaProfile::class);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Awardees;
 
+use App\Filament\Admin\Resources\Awardees\Pages\EditAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\ListAwardees;
 use App\Filament\Admin\Resources\Awardees\Schemas\AwardeeForm;
 use App\Filament\Admin\Resources\Awardees\Tables\AwardeesTable;
@@ -64,6 +65,7 @@ class AwardeeResource extends Resource
     {
         return [
             'index' => ListAwardees::route('/'),
+            'edit' => EditAwardee::route('/{record}/edit'),
         ];
     }
 }
