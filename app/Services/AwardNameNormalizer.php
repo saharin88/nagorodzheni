@@ -46,6 +46,7 @@ final class AwardNameNormalizer
         'орденом' => 'орден',
         'ордена' => 'орден',
         'медаллю' => 'медаль',
+        'медалью' => 'медаль',
         'відзнакою' => 'відзнака',
         'хрестом' => 'Хрест',
         'званням' => 'звання',
@@ -87,6 +88,7 @@ final class AwardNameNormalizer
         'медаль за військову службу україни' => 'медаль «За військову службу Україні»',
         'медаль за військову службу украіні' => 'медаль «За військову службу Україні»',
         'відзнака президента україни іменна вогнепальна зброя' => 'відзнака «Іменна вогнепальна зброя»',
+        'медаль а військову службу україні' => 'медаль «За військову службу Україні»',
     ];
 
     /**
@@ -96,8 +98,10 @@ final class AwardNameNormalizer
     {
         $name = str_replace(["\u{200B}", "\u{00A0}"], ['', ' '], $name);
         $name = Str::squish($name);
+        $name = (string) preg_replace('/\s*\(посмертно\)\s*$/u', '', $name);
         $name = $this->normalizeQuotes($name);
         $name = $this->normalizeLookalikes($name);
+        $name = (string) preg_replace('/\bстепени\b/ui', 'ступеня', $name);
         $name = $this->normalizeDegreeNumerals($name);
         $name = (string) preg_replace('/\s+[—–−-]\s+/u', ' – ', $name);
         $name = $this->toNominative($name);
@@ -237,6 +241,12 @@ final class AwardNameNormalizer
      */
     private function repairTitle(string $name): string
     {
+        // The site glues the type word to the following word, as in "медальЗа військову службу".
+        $name = (string) preg_replace('/^(орден|медаль|відзнака)(?=[А-ЯІЇЄҐ«])/u', '$1 ', $name);
+
+        // The site glues the numeral to the preceding word, as in "орден За мужністьІІІ ступеня".
+        $name = (string) preg_replace('/(?<=[\p{Ll}»])(?=(?:[IVXІ]{1,3})\s+ступеня)/u', ' ', $name);
+
         // The site types the Cyrillic letter at the start of "За", as in "3а заслуги".
         $name = (string) preg_replace('/(?<![\p{L}\p{N}])3а(?![\p{L}\p{N}])/u', 'За', $name);
 

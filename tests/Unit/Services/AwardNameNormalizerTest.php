@@ -29,6 +29,10 @@ it('brings an award name to the nominative case with guillemets', function (stri
     'medal of the President mistyped' => ['медаллю За працю та звитягу', 'відзнака Президента України – медаль «За працю і звитягу»'],
     'named firearm' => ['відзнакою Президента України “Іменна вогнепальна зброя”', 'відзнака «Іменна вогнепальна зброя»'],
     'medal of service mistyped' => ['медаллю За військову службу Украіні', 'медаль «За військову службу Україні»'],
+    'glued award type word' => ['медальЗа бездоганну службу ІІІ ступеня', 'медаль За бездоганну службу ІІІ ступеня'],
+    'glued numeral' => ['орденом За мужністьІІІ ступеня', 'орден За мужність ІІІ ступеня'],
+    'posthumous marker in award name' => ['орденом За мужність ІІІ ступеня (посмертно)', 'орден За мужність ІІІ ступеня'],
+    'medal of service mistyped with а' => ['медалью а військову службу Україні', 'медаль «За військову службу Україні»'],
 ]);
 it('builds the canonical name of an honorary title award', function () {
     expect(app(AwardNameNormalizer::class)->honoraryTitle('Заслужений лікар України'))

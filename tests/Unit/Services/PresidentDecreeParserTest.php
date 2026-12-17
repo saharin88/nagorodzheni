@@ -1191,3 +1191,18 @@ it('keeps an honorific written before the awardee out of the award name', functi
             'is_posthumous' => false,
         ]);
 });
+it('marks every awardee posthumous when the award heading carries the marker', function () {
+    $url = decreeUrl('8752026-61465');
+    fakeDecreeHtml(str_replace(
+        '<strong>Нагородити орденом Данила Галицького</strong>',
+        '<strong>Нагородити орденом За мужність ІІІ ступеня (посмертно)</strong>',
+        decreeFixture('875_2026.html'),
+    ));
+    expect(collect(app(DecreeAwardeeParser::class)->getAwardees($url))->firstWhere('full_name', 'Шуляка Олександра Олександровича'))
+        ->toBe([
+            'full_name' => 'Шуляка Олександра Олександровича',
+            'rank' => 'підполковника',
+            'award' => 'орден За мужність ІІІ ступеня',
+            'is_posthumous' => true,
+        ]);
+});

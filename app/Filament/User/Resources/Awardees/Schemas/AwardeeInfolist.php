@@ -31,6 +31,7 @@ class AwardeeInfolist
                         TextEntry::make('rank')
                             ->label(__('Rank'))
                             ->icon(Heroicon::OutlinedIdentification)
+                            ->hidden(fn ($state): bool => blank($state))
                             ->weight(FontWeight::Medium),
 
                         TextEntry::make('full_name')

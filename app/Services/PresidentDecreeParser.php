@@ -450,7 +450,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
 
         if (
             ! str_contains($haystack, self::STATE_AWARDS_DESCRIPTION_MARKER)
-            && ! str_contains($haystack, self::HERO_OF_UKРАЇНЕ_DESCRIPTION_MARKER)
+            && ! str_contains($haystack, self::HERO_OF_UKRAINE_DESCRIPTION_MARKER)
             && preg_match(self::HONORARY_TITLE_DESCRIPTION_PATTERN, $haystack) !== 1
             && preg_match(self::AWARDING_DESCRIPTION_PATTERN, $haystack) !== 1
             && ! $this->isPrizeDescription($haystack)
@@ -585,13 +585,14 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         $hasAwardStarted = false;
         $isHonoraryTitleSection = false;
         $honoraryTitle = null;
+        $awardPosthumous = false;
         $blockCount = count($blocks);
 
         for ($index = 0; $index < $blockCount; $index++) {
             $text = $blocks[$index];
 
             if ($isHonoraryTitleSection && $this->isHonoraryTitleHeading($text)) {
-                $honoraryTitle = $this->normalizeHonoraryTitleName($text);
+                $honoraryTitle = $this->awardNameNormalizer->honoraryTitle($this->normalizeHonoraryTitleName($text));
 
                 continue;
             }
@@ -608,6 +609,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                 $hasAwardStarted = true;
                 $awardeeText = $awardParagraph['awardee'] ?? '';
                 $award = $awardParagraph['award'];
+                $awardPosthumous = $awardParagraph['all_posthumous'];
 
                 $isHonoraryParagraph = $this->isHonoraryAwardingParagraph($text);
 
@@ -649,6 +651,10 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             );
 
             if ($awardee !== null) {
+                if ($awardPosthumous) {
+                    $awardee['is_posthumous'] = true;
+                }
+
                 $awardees[] = $awardee;
             }
         }
@@ -849,7 +855,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      * paragraphs below it, but the decrees about the Hero of Ukraine title often
      * carry the award and its single awardee in one paragraph.
      *
-     * @return array{award: string, awardee: string|null}|null
+     * @return array{award: string, awardee: string|null, all_posthumous: bool}|null
      */
     private function parseAwardParagraph(string $text, ?string $prizeAwardName = null): ?array
     {
@@ -864,23 +870,40 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             return [
                 'award' => $prizeAwardName ?? $this->parsePrizeAwardName($matches['award']),
                 'awardee' => $this->stripPrizeDesignation($text),
+                'all_posthumous' => false,
+            ];
+        }
+
+        // An honorary title paragraph may quote an all-caps title that looks like an
+        // inline awardee, so the honorary title is read before the inline split.
+        $honoraryTitle = $this->parseHonoraryAwardText((string) $matches['award']);
+
+        if ($honoraryTitle !== null) {
+            return [
+                'award' => $honoraryTitle === ''
+                    ? self::HONORARY_TITLE_MARKER
+                    : $this->awardNameNormalizer->honoraryTitle($honoraryTitle),
+                'awardee' => null,
+                'all_posthumous' => false,
             ];
         }
 
         $inline = $this->splitInlineAwardee($matches['award']);
-        $awardText = $inline === null ? $matches['award'] : $inline['award'];
-        $honoraryTitle = $this->parseHonoraryAwardText($awardText);
-
-        if ($honoraryTitle !== null) {
-            return [
-                'award' => $honoraryTitle === '' ? self::HONORARY_TITLE_MARKER : $honoraryTitle,
-                'awardee' => $inline['awardee'] ?? null,
-            ];
+        $awardName = $inline === null ? $text : $inline['award'];
+        $awardee = $inline['awardee'] ?? null;
+        $allPosthumous = false;
+        if (preg_match('/\s*\(посмертно\)\s*$/u', $awardName, $marker) === 1) {
+            $awardName = rtrim(substr($awardName, 0, -strlen($marker[0])));
+            $allPosthumous = true;
+            if ($awardee !== null && preg_match('/\(посмертно\)/u', $awardee) !== 1) {
+                $awardee .= ' (посмертно)';
+            }
         }
 
         return [
-            'award' => $this->normalizeAwardName($inline === null ? $text : $inline['award']),
-            'awardee' => $inline['awardee'] ?? null,
+            'award' => $this->normalizeAwardName($awardName),
+            'awardee' => $awardee,
+            'all_posthumous' => $allPosthumous,
         ];
     }
 
@@ -1107,6 +1130,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         if (! is_array($tokens) || count($tokens) < 3) {
             return null;
         }
+        $fallback = null;
         foreach ($tokens as $index => [$token, $offset]) {
             if ($index === 0) {
                 continue;
@@ -1128,14 +1152,25 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                 continue;
             }
             $marker = $split['is_posthumous'] !== '' ? ' (посмертно)' : '';
-
-            return [
+            $candidate = [
                 'award' => $awardPart,
                 'awardee' => $name.$marker.' - '.$split['rank'],
             ];
+
+            $words = preg_split('/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            if (count($words) < 2) {
+                continue;
+            }
+
+            $firstWord = $words[0];
+            if (mb_strtoupper($firstWord) === $firstWord && preg_match('/[А-ЯІЇЄҐ]/u', $firstWord) === 1) {
+                return $candidate;
+            }
+
+            $fallback ??= $candidate;
         }
 
-        return null;
+        return $fallback;
     }
 
     /**
@@ -1411,8 +1446,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     /**
      * Cut the title of the prize off the paragraph that confers it.
      *
-     * The decree writes its laureates under the title of the prize, and a decree that
-     * approves one prize for a whole collective names them in the paragraph that confers
+     * The decree writes its laureates under the title of the prize, and a decree that approves one prize for a whole collective names them in the paragraph that confers
      * the prize itself, as in `Присудити Державну премію України імені Олександра
      * Довженка 2026 року творчому колективу – режисерці ЖУРБІ Ользі Миколаївні, …`.
      *
@@ -1456,7 +1490,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     }
 
     /**
-     * Read the laureates of a block that lists several of them.
+     * Read the laureates of a block that lists кілька з них.
      *
      * A decree writes a whole collective in one block and names the rank of its laureates
      * either after their names, as in `ГАУК Тетяні Андріївні, ГРОЗОВСЬКІЙ Олені
@@ -1750,10 +1784,10 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         $awardName = rtrim($awardName, ': ');
 
         if (preg_match(self::HERO_OF_UKRAINE_AWARD_PATTERN, $awardName) === 1) {
-            return self::HERO_OF_UKРАЇНЕ_AWARD;
+            return self::HERO_OF_UKRAINE_AWARD;
         }
 
-        return $this->normalizeAwardQuotes($awardName);
+        return $this->awardNameNormalizer->normalize($awardName);
     }
 
     /**
@@ -1816,18 +1850,5 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function isAmendmentDescription(string $haystack): bool
     {
         return preg_match(self::AMENDMENT_DESCRIPTION_PATTERN, $haystack) === 1;
-    }
-
-    private function normalizeAwardQuotes(string $awardName): string
-    {
-        $quotePosition = 0;
-
-        return (string) preg_replace_callback(
-            self::AWARD_QUOTE_PATTERN,
-            function () use (&$quotePosition): string {
-                return $quotePosition++ % 2 === 0 ? '«' : '»';
-            },
-            $awardName
-        );
     }
 }
