@@ -13,6 +13,7 @@ use App\Models\Decree;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Pagination\CursorPaginator;
 
 use function Pest\Livewire\livewire;
 
@@ -114,13 +115,55 @@ it('opens the table on the first page when the cursor is older than the sort ord
 it('offers no sort that the cursor pagination cannot resume', function () {
     $table = livewire(ListAwardees::class)->instance()->getTable();
 
-    // The name is the column the table is ordered by, while the nominative form is
-    // nullable and the decree date lives in another table: a cursor cannot resume
-    // either of them, so neither column is offered as a sort.
+    // The nominative form is nullable, so a cursor cannot resume a sort on it.
+    // The decree date is sorted through the select aliases the query adds for it,
+    // which the cursor maps back to the expressions they stand for.
     expect($table->getColumn('full_name')->isSortable())->toBeTrue()
         ->and($table->getColumn('rank')->isSortable())->toBeTrue()
         ->and($table->getColumn('full_name_nominative')->isSortable())->toBeFalse()
-        ->and($table->getColumn('decree.date')->isSortable())->toBeFalse();
+        ->and($table->getColumn('decree.date')->isSortable())->toBeTrue();
+});
+
+it('sorts the awardees by the decree date with the number in the same direction', function () {
+    $olderDecree = Decree::factory()->create(['number' => '500/2026', 'date' => '2026-09-01']);
+    $lowerNumberDecree = Decree::factory()->create(['number' => '997/2026', 'date' => '2026-10-01']);
+    $higherNumberDecree = Decree::factory()->create(['number' => '1000/2026', 'date' => '2026-10-01']);
+
+    $olderAwardee = Awardee::factory()->for($olderDecree, 'decree')->create();
+    $lowerNumberAwardee = Awardee::factory()->for($lowerNumberDecree, 'decree')->create();
+    $higherNumberAwardee = Awardee::factory()->for($higherNumberDecree, 'decree')->create();
+
+    livewire(ListAwardees::class)
+        ->loadTable()
+        ->sortTable('decree.date', 'desc')
+        ->assertCanSeeTableRecords([$higherNumberAwardee, $lowerNumberAwardee, $olderAwardee], inOrder: true)
+        ->sortTable('decree.date', 'asc')
+        ->assertCanSeeTableRecords([$olderAwardee, $lowerNumberAwardee, $higherNumberAwardee], inOrder: true);
+});
+
+it('keeps the awardees of the same decree when the cursor crosses their group', function () {
+    $newerDecree = Decree::factory()->create(['number' => '1000/2026', 'date' => '2026-01-02']);
+    $olderDecree = Decree::factory()->create(['number' => '997/2026', 'date' => '2026-01-01']);
+
+    $sameDecree = collect(range(1, 6))->map(fn (): Awardee => Awardee::factory()->for($newerDecree, 'decree')->create());
+    $olderAwardees = collect(range(1, 4))->map(fn (): Awardee => Awardee::factory()->for($olderDecree, 'decree')->create());
+
+    $component = livewire(ListAwardees::class)
+        ->loadTable()
+        ->sortTable('decree.date', 'desc')
+        ->set('tableRecordsPerPage', 5);
+
+    /** @var CursorPaginator $firstPage */
+    $firstPage = $component->instance()->getTableRecords();
+
+    expect($firstPage->pluck('id')->all())
+        ->toBe($sameDecree->pluck('id')->reverse()->take(5)->values()->all());
+
+    $component
+        ->call('setPage', $firstPage->nextCursor()?->encode(), $component->instance()->getTablePaginationPageName())
+        ->assertOk()
+        ->assertCanSeeTableRecords([$sameDecree[0], ...$olderAwardees->reverse()->all()], inOrder: true)
+        ->assertCanNotSeeTableRecords([$sameDecree[1]]);
 });
 
 it('opens the awardee page with the award and the decree that conferred it', function () {
@@ -232,6 +275,36 @@ it('lists the other award records that carry the same full name', function () {
         ->assertActionDoesNotExist(TestAction::make('edit')->table($namesake))
         ->assertActionDoesNotExist(TestAction::make('delete')->table($namesake))
         ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
+});
+
+it('sorts the namesakes by the decree date with the number in the same direction', function () {
+    $current = Awardee::factory()->create([
+        'full_name' => 'Шевченка Тараса Григоровича',
+    ]);
+
+    $olderDecree = Decree::factory()->create(['number' => '500/2026', 'date' => '2026-09-01']);
+    $lowerNumberDecree = Decree::factory()->create(['number' => '997/2026', 'date' => '2026-10-01']);
+    $higherNumberDecree = Decree::factory()->create(['number' => '1000/2026', 'date' => '2026-10-01']);
+
+    $olderNamesake = Awardee::factory()->for($olderDecree, 'decree')->create([
+        'full_name' => 'Шевченка Тараса Григоровича',
+    ]);
+    $lowerNumberNamesake = Awardee::factory()->for($lowerNumberDecree, 'decree')->create([
+        'full_name' => 'Шевченка Тараса Григоровича',
+    ]);
+    $higherNumberNamesake = Awardee::factory()->for($higherNumberDecree, 'decree')->create([
+        'full_name' => 'Шевченка Тараса Григоровича',
+    ]);
+
+    livewire(NamesakesRelationManager::class, [
+        'ownerRecord' => $current,
+        'pageClass' => ViewAwardee::class,
+    ])
+        ->loadTable()
+        ->sortTable('decree.date', 'desc')
+        ->assertCanSeeTableRecords([$higherNumberNamesake, $lowerNumberNamesake, $olderNamesake], inOrder: true)
+        ->sortTable('decree.date', 'asc')
+        ->assertCanSeeTableRecords([$olderNamesake, $lowerNumberNamesake, $higherNumberNamesake], inOrder: true);
 });
 
 it('matches the namesakes by the restored nominative name', function () {

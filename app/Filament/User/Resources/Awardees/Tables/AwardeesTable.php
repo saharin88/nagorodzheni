@@ -3,6 +3,7 @@
 namespace App\Filament\User\Resources\Awardees\Tables;
 
 use App\Filament\AwardTypeFilter;
+use App\Filament\Concerns\SortsAwardeesByDecreeDate;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Awardee;
@@ -17,6 +18,8 @@ use Illuminate\Support\Str;
 
 class AwardeesTable
 {
+    use SortsAwardeesByDecreeDate;
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -35,6 +38,7 @@ class AwardeesTable
                     ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
                     ->searchable()
                     ->sortable()
+                    ->placeholder('—')
                     ->toggleable(),
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
@@ -63,8 +67,10 @@ class AwardeesTable
                 TextColumn::make('decree.date')
                     ->label(__('Decree date'))
                     ->alignCenter()
-                    // The date lives in another table, and a cursor cannot resume a
-                    // subquery: the table keeps the name order for this column.
+                    // The order reads the decree date and the number ordinal through
+                    // the select aliases the scope adds, which the cursor pagination
+                    // can resume on its next page.
+                    ->sortable(query: self::decreeDateSortQuery())
                     ->date()
                     ->toggleable(),
             ])

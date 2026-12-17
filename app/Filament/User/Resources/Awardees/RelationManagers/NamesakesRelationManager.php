@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Awardees\RelationManagers;
 
+use App\Filament\Concerns\SortsAwardeesByDecreeDate;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awardees\Pages\ViewAwardee;
 use App\Filament\User\Resources\Awards\AwardResource;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Model;
 class NamesakesRelationManager extends RelationManager
 {
     use RestrictsFileUploadsToSchemaComponents;
+    use SortsAwardeesByDecreeDate;
 
     protected static string $relationship = 'namesakes';
 
@@ -51,8 +53,9 @@ class NamesakesRelationManager extends RelationManager
             ->heading(null)
             ->recordTitleAttribute('full_name')
             // The records share the exact name the table would sort by, so the
-            // identifier keeps the cursor deterministic.
-            ->defaultSort('id')
+            // identifier keeps the cursor deterministic. The column is qualified
+            // because the decree date sort joins the decrees table into the query.
+            ->defaultSort('awardees.id')
             ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl('view', ['record' => $record]))
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['award', 'decree']))
             ->columns([
@@ -61,7 +64,8 @@ class NamesakesRelationManager extends RelationManager
                     ->alignCenter()
                     ->limit(length: 30)
                     ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
-                    ->toggleable(),
+                    ->toggleable()
+                    ->placeholder('—'),
                 // Every row carries the name of the page, shown so that the table
                 // reads as the awards of that name instead of a list of ranks.
                 TextColumn::make('full_name')
@@ -83,6 +87,7 @@ class NamesakesRelationManager extends RelationManager
                 TextColumn::make('decree.date')
                     ->label(__('Decree date'))
                     ->alignCenter()
+                    ->sortable(query: self::decreeDateSortQuery())
                     ->date()
                     ->toggleable(),
             ]);

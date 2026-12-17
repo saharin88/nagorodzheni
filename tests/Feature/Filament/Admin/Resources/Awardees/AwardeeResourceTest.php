@@ -426,3 +426,21 @@ it('offers every state award type as the award type filter option', function () 
             ->mapWithKeys(fn (AwardType $type): array => [$type->value => $type->getLabel()])
             ->all());
 });
+
+it('sorts the awardees by the decree date with the number in the same direction', function () {
+    $olderDecree = Decree::factory()->create(['number' => '500/2026', 'date' => '2026-09-01']);
+    $lowerNumberDecree = Decree::factory()->create(['number' => '997/2026', 'date' => '2026-10-01']);
+    $higherNumberDecree = Decree::factory()->create(['number' => '1000/2026', 'date' => '2026-10-01']);
+
+    $olderAwardee = Awardee::factory()->for($olderDecree, 'decree')->create();
+    $lowerNumberAwardee = Awardee::factory()->for($lowerNumberDecree, 'decree')->create();
+    $higherNumberAwardee = Awardee::factory()->for($higherNumberDecree, 'decree')->create();
+
+    livewire(ListAwardees::class)
+        // The column is hidden by default, so it is shown before it can be sorted.
+        ->toggleAllTableColumns()
+        ->sortTable('decree.date', 'desc')
+        ->assertCanSeeTableRecords([$higherNumberAwardee, $lowerNumberAwardee, $olderAwardee], inOrder: true)
+        ->sortTable('decree.date', 'asc')
+        ->assertCanSeeTableRecords([$olderAwardee, $lowerNumberAwardee, $higherNumberAwardee], inOrder: true);
+});

@@ -3,6 +3,7 @@
 namespace App\Filament\User\Resources\Awards\RelationManagers;
 
 use App\Filament\Concerns\RecoversFromStaleCursor;
+use App\Filament\Concerns\SortsAwardeesByDecreeDate;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\Pages\ViewAward;
 use App\Filament\User\Resources\Decrees\DecreeResource;
@@ -27,6 +28,7 @@ class AwardeesRelationManager extends RelationManager
 {
     use RecoversFromStaleCursor;
     use RestrictsFileUploadsToSchemaComponents;
+    use SortsAwardeesByDecreeDate;
 
     protected static string $relationship = 'awardees';
 
@@ -50,6 +52,7 @@ class AwardeesRelationManager extends RelationManager
                     ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
                     ->searchable()
                     ->sortable()
+                    ->placeholder('—')
                     ->toggleable(),
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
@@ -60,8 +63,6 @@ class AwardeesRelationManager extends RelationManager
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')
                     ->searchable()
-                    // A cursor cannot resume a nullable column: the comparison the
-                    // next page needs would be made against NULL.
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('decree.number')
                     ->label(__('Decree number'))
@@ -72,8 +73,7 @@ class AwardeesRelationManager extends RelationManager
                 TextColumn::make('decree.date')
                     ->label(__('Decree date'))
                     ->alignCenter()
-                    // The date lives in another table, and a cursor cannot resume a
-                    // subquery: the table keeps the name order for this column.
+                    ->sortable(query: self::decreeDateSortQuery())
                     ->date()
                     ->toggleable(),
             ])

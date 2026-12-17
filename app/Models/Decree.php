@@ -192,6 +192,20 @@ class Decree extends Model
     }
 
     /**
+     * Build the SQL expression that reads the date part out of the date column.
+     *
+     * The date column keeps the date both with and without the time part, so the
+     * orders that compare the calendar days normalise it with this expression.
+     */
+    public static function dateOnlyExpression(string $column = 'date'): string
+    {
+        return match (DB::connection()->getDriverName()) {
+            'pgsql' => "CAST({$column} AS DATE)",
+            default => "DATE({$column})",
+        };
+    }
+
+    /**
      * Build the SQL expression that reads the year out of the date column.
      */
     public static function dateYearExpression(string $column = 'date'): string

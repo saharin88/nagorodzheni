@@ -8,6 +8,7 @@ use App\Filament\User\Resources\Awards\Pages\ViewAward;
 use App\Filament\User\Resources\Awards\RelationManagers\AwardeesRelationManager;
 use App\Models\Award;
 use App\Models\Awardee;
+use App\Models\Decree;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 
@@ -133,6 +134,27 @@ it('lists the awardees of the award without mutation actions', function () {
         ->assertActionDoesNotExist('create')
         ->assertActionDoesNotExist(TestAction::make('edit')->table($awardees->first()))
         ->assertActionDoesNotExist(TestAction::make('delete')->table($awardees->first()));
+});
+
+it('sorts the awardees of the award by the decree date with the number in the same direction', function () {
+    $award = Award::factory()->create();
+    $olderDecree = Decree::factory()->create(['number' => '500/2026', 'date' => '2026-09-01']);
+    $lowerNumberDecree = Decree::factory()->create(['number' => '997/2026', 'date' => '2026-10-01']);
+    $higherNumberDecree = Decree::factory()->create(['number' => '1000/2026', 'date' => '2026-10-01']);
+
+    $olderAwardee = Awardee::factory()->for($award, 'award')->for($olderDecree, 'decree')->create();
+    $lowerNumberAwardee = Awardee::factory()->for($award, 'award')->for($lowerNumberDecree, 'decree')->create();
+    $higherNumberAwardee = Awardee::factory()->for($award, 'award')->for($higherNumberDecree, 'decree')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $award,
+        'pageClass' => ViewAward::class,
+    ])
+        ->loadTable()
+        ->sortTable('decree.date', 'desc')
+        ->assertCanSeeTableRecords([$higherNumberAwardee, $lowerNumberAwardee, $olderAwardee], inOrder: true)
+        ->sortTable('decree.date', 'asc')
+        ->assertCanSeeTableRecords([$olderAwardee, $lowerNumberAwardee, $higherNumberAwardee], inOrder: true);
 });
 
 it('names the award page after what was done with the award', function (string $name, string $title) {

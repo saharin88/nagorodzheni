@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Awardees\Tables;
 
 use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\AwardTypeFilter;
+use App\Filament\Concerns\SortsAwardeesByDecreeDate;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
 use App\Models\Awardee;
@@ -29,6 +30,8 @@ use Illuminate\Support\Str;
 
 class AwardeesTable
 {
+    use SortsAwardeesByDecreeDate;
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -48,6 +51,7 @@ class AwardeesTable
                     ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
                     ->searchable()
                     ->sortable()
+                    ->placeholder('—')
                     ->toggleable(),
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
@@ -77,7 +81,7 @@ class AwardeesTable
                 TextColumn::make('decree.date')
                     ->label(__('Decree date'))
                     ->alignCenter()
-                    ->sortable()
+                    ->sortable(query: self::decreeDateSortQuery())
                     ->date()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])

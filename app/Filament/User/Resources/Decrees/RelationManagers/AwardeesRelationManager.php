@@ -62,6 +62,7 @@ class AwardeesRelationManager extends RelationManager
                     ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
                     ->searchable()
                     ->sortable()
+                    ->placeholder('—')
                     ->toggleable(),
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
