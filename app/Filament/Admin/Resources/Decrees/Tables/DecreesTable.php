@@ -24,7 +24,6 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -40,10 +39,8 @@ class DecreesTable
                 // The select has to be built before `withExists()`: `select()` replaces the
                 // column list, so calling it afterwards would drop the `has_*` subselects.
                 ->select('decrees.*')
-                ->selectRaw(match (DB::connection()->getDriverName()) {
-                    'pgsql' => 'CAST(decrees.date AS DATE) as date_only',
-                    default => 'DATE(decrees.date) as date_only',
-                })
+                // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+                ->selectRaw(Decree::dateOnlyExpression('decrees.date').' as date_only')
                 // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
                 ->selectRaw(Decree::numberOrdinalExpression('decrees.number').' as number_ordinal')
                 ->withExists([

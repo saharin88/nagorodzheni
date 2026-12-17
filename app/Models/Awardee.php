@@ -7,6 +7,8 @@ use App\Observers\AwardeeObserver;
 use Database\Factories\AwardeeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -89,6 +91,42 @@ class Awardee extends Model
 
         return $this->hasMany(self::class, $name, $name)
             ->whereKeyNot($this->getKey());
+    }
+
+    /**
+     * Order the awardees by the date of the decree that conferred the award.
+     *
+     * The awardees whose decrees were signed on the same day are ordered by the
+     * number of the decree in the same direction: the newest date keeps the numbers
+     * from the largest to the smallest, and the oldest date from the smallest to the
+     * largest. The stored number is a string ("1131/2026"), so its ordinal part is
+     * compared as an integer, which keeps "1000/2026" after "997/2026".
+     *
+     * The date and the ordinal are selected under the names the order uses: the
+     * cursor pagination turns every order into a comparison on the column, and the
+     * query maps an alias back to the expression it stands for. The identifier keeps
+     * the order unique, because a decree confers several awards on the same day and
+     * the cursor must not skip or repeat a record between the pages.
+     *
+     * @param  Builder<Awardee>  $query
+     */
+    #[Scope]
+    protected function orderByDecreeDate(Builder $query, string $direction = 'desc'): void
+    {
+        $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
+
+        $query
+            ->join('decrees', 'decrees.id', '=', 'awardees.decree_id')
+            // The select names the awardees explicitly, so the identifier and the
+            // timestamps of the joined decree do not replace the columns of the model.
+            ->addSelect('awardees.*')
+            // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+            ->selectRaw(Decree::dateOnlyExpression('decrees.date').' as decree_date')
+            // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+            ->selectRaw(Decree::numberOrdinalExpression('decrees.number').' as decree_number_ordinal')
+            ->orderBy('decree_date', $direction)
+            ->orderBy('decree_number_ordinal', $direction)
+            ->orderBy('awardees.id', $direction);
     }
 
     /**

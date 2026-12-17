@@ -18,7 +18,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class DecreesTable
@@ -38,10 +37,8 @@ class DecreesTable
                 // both with and without the time part, so the query orders the normalised
                 // date under the `date_only` name, which the model exposes for the cursor.
                 ->select('decrees.*')
-                ->selectRaw(match (DB::connection()->getDriverName()) {
-                    'pgsql' => 'CAST(decrees.date AS DATE) as date_only',
-                    default => 'DATE(decrees.date) as date_only',
-                })
+                // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
+                ->selectRaw(Decree::dateOnlyExpression('decrees.date').' as date_only')
                 // The decrees signed on the same day share the date, so their order would
                 // fall back to the identifier, which has nothing to do with the numbering.
                 // The number is read without the year and cast to an integer, because a
