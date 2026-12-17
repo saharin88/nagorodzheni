@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Awards;
 
+use App\Filament\Admin\Resources\Awards\Pages\EditAward;
 use App\Filament\Admin\Resources\Awards\Pages\ListAwards;
 use App\Filament\Admin\Resources\Awards\Schemas\AwardForm;
 use App\Filament\Admin\Resources\Awards\Tables\AwardsTable;
@@ -76,6 +77,7 @@ class AwardResource extends Resource
     {
         return [
             'index' => ListAwards::route('/'),
+            'edit' => EditAward::route('/{record}/edit'),
         ];
     }
 }

@@ -6,6 +6,7 @@ use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Awardee;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
@@ -68,6 +69,21 @@ class AwardeeInfolist
                             ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                             ->color('primary')
                             ->tooltip(fn (Awardee $record): string => $record->decree->url),
+                    ]),
+
+                Section::make(__('Biography from Wikipedia'))
+                    ->columnSpanFull()
+                    ->visible(fn (Awardee $record): bool => filled($record->wikipediaProfile?->extract))
+                    ->components([
+                        ViewEntry::make('wikipediaProfile')
+                            ->hiddenLabel()
+                            ->state(fn (Awardee $record): array => [
+                                'title' => $record->wikipediaProfile?->wiki_title,
+                                'extract' => $record->wikipediaProfile?->extract,
+                                'thumbnail_url' => $record->wikipediaProfile?->thumbnail_url,
+                                'page_url' => $record->wikipediaProfile?->page_url,
+                            ])
+                            ->view('filament.infolists.entries.wikipedia-profile'),
                     ]),
             ]);
     }

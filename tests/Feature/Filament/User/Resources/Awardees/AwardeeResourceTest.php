@@ -323,3 +323,35 @@ it('does not resolve an awardee by the sequential identifier', function () {
 
     $this->get('/'.AwardeeResource::getSlug()."/{$awardee->getKey()}")->assertNotFound();
 });
+
+it('shows the wikipedia biography block when the stable lead is cached', function () {
+    $awardee = Awardee::factory()->create([
+        'full_name' => 'Шевченко Тарас Григорович',
+        'full_name_nominative' => 'Шевченко Тарас Григорович',
+    ]);
+
+    $awardee->wikipediaProfile()->create([
+        'wiki_page_id' => 3686,
+        'wiki_title' => 'Шевченко Тарас Григорович',
+        'stable_rev_id' => 200,
+        'extract' => 'Шевченко Тарас Григорович — український військовослужбовець, нагороджений за особисту мужність.',
+        'thumbnail_url' => 'https://upload.wikimedia.org/example.jpg',
+        'page_url' => 'https://uk.wikipedia.org/wiki/%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D0%BE_%D0%A2%D0%B0%D1%80%D0%B0%D1%81_%D0%93%D1%80%D0%B8%D0%B3%D0%BE%D1%80%D0%BE%D0%B2%D0%B8%D1%87',
+        'synced_at' => now(),
+    ]);
+
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertSee('Біографія з Вікіпедії')
+        ->assertSee('Шевченко Тарас Григорович — український військовослужбовець, нагороджений за особисту мужність.')
+        ->assertSee('Читати повну статтю у Вікіпедії')
+        ->assertSee('upload.wikimedia.org/example.jpg');
+});
+
+it('hides the wikipedia biography block when no cached lead is available', function () {
+    $awardee = Awardee::factory()->create();
+
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertDontSee('Біографія з Вікіпедії');
+});

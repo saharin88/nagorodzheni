@@ -3,6 +3,7 @@
 use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Filament\Admin\Resources\Awards\AwardResource;
+use App\Filament\Admin\Resources\Awards\Pages\EditAward;
 use App\Filament\Admin\Resources\Awards\Pages\ListAwards;
 use App\Models\Award;
 use App\Models\Awardee;
@@ -95,25 +96,23 @@ it('rejects a duplicate award name', function () {
         ]);
 });
 
-it('edits an award from the modal table action', function () {
+it('edits an award from the edit page', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
 
-    livewire(ListAwards::class)
-        ->mountAction(TestAction::make('edit')->table($award))
-        ->set('mountedActions.0.data.name', 'Орден Богдана Хмельницького')
-        ->callMountedAction()
+    livewire(EditAward::class, ['record' => $award->getRouteKey()])
+        ->fillForm(['name' => 'Орден Богдана Хмельницького'])
+        ->call('save')
         ->assertHasNoFormErrors();
 
     expect($award->refresh()->name)->toBe('Орден Богдана Хмельницького');
 });
 
-it('edits the award description from the modal table action', function () {
+it('edits the award description from the edit page', function () {
     $award = Award::factory()->create(['description' => 'Старий опис нагороди']);
 
-    livewire(ListAwards::class)
-        ->mountAction(TestAction::make('edit')->table($award))
-        ->set('mountedActions.0.data.description', 'Новий опис нагороди')
-        ->callMountedAction()
+    livewire(EditAward::class, ['record' => $award->getRouteKey()])
+        ->fillForm(['description' => 'Новий опис нагороди'])
+        ->call('save')
         ->assertHasNoFormErrors();
 
     expect($award->refresh()->description)->toBe('Новий опис нагороди');
@@ -122,10 +121,9 @@ it('edits the award description from the modal table action', function () {
 it('allows an award to keep its current name when edited', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
 
-    livewire(ListAwards::class)
-        ->mountAction(TestAction::make('edit')->table($award))
-        ->set('mountedActions.0.data.name', 'Герой України')
-        ->callMountedAction()
+    livewire(EditAward::class, ['record' => $award->getRouteKey()])
+        ->fillForm(['name' => 'Герой України'])
+        ->call('save')
         ->assertHasNoFormErrors();
 
     expect($award->refresh()->name)->toBe('Герой України');
@@ -135,10 +133,9 @@ it('rejects another award name while editing', function () {
     Award::factory()->create(['name' => 'Герой України']);
     $award = Award::factory()->create(['name' => 'Орден За мужність']);
 
-    livewire(ListAwards::class)
-        ->mountAction(TestAction::make('edit')->table($award))
-        ->set('mountedActions.0.data.name', 'Герой України')
-        ->callMountedAction()
+    livewire(EditAward::class, ['record' => $award->getRouteKey()])
+        ->fillForm(['name' => 'Герой України'])
+        ->call('save')
         ->assertHasFormErrors([
             'name' => 'unique',
         ]);
@@ -200,9 +197,9 @@ it('links the awardees count to the awardee list filtered by the award', functio
         ->toContain('filters[award][values][0]='.$award->getKey());
 });
 
-it('does not register separate create and edit pages', function () {
+it('registers the edit page and keeps create in the modal flow', function () {
     expect(AwardResource::hasPage('create'))->toBeFalse()
-        ->and(AwardResource::hasPage('edit'))->toBeFalse();
+        ->and(AwardResource::hasPage('edit'))->toBeTrue();
 });
 
 it('offers the award merging bulk action', function () {
@@ -344,10 +341,9 @@ it('prefills the slug field from the award name', function () {
 it('keeps the slug when the award name changes', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
 
-    livewire(ListAwards::class)
-        ->mountAction(TestAction::make('edit')->table($award))
-        ->set('mountedActions.0.data.name', 'Орден Богдана Хмельницького')
-        ->callMountedAction()
+    livewire(EditAward::class, ['record' => $award->getRouteKey()])
+        ->fillForm(['name' => 'Орден Богдана Хмельницького'])
+        ->call('save')
         ->assertHasNoFormErrors();
 
     expect($award->refresh()->slug)->toBe('heroi-ukrainy');

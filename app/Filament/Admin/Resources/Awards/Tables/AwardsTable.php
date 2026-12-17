@@ -5,14 +5,14 @@ namespace App\Filament\Admin\Resources\Awards\Tables;
 use App\Contracts\AwardMerger;
 use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\Admin\Resources\Awards\AwardResource;
 use App\Models\Award;
+use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
-use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
@@ -39,6 +39,12 @@ class AwardsTable
                     ->extraCellAttributes(['class' => 'text-center'])
                     ->toggleable()
                     ->disabledClick(),
+                TextColumn::make('id')
+                    ->label('ID')
+                    ->alignCenter()
+                    ->sortable()
+                    ->copyable()
+                    ->toggleable(),
                 TextColumn::make('name')
                     ->label(__('Award name'))
                     ->formatStateUsing(fn (string $state): string => Str::ucfirst($state))
@@ -108,8 +114,9 @@ class AwardsTable
                     ->native(false),
             ])
             ->recordActions([
-                EditAction::make()
-                    ->modalWidth(Width::Large),
+                Action::make('edit')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->url(fn (Award $record): string => AwardResource::getUrl('edit', ['record' => $record])),
                 DeleteAction::make(),
             ])
             ->toolbarActions([
