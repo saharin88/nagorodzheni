@@ -11,6 +11,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -20,82 +21,98 @@ class AwardForm
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->columns(1)
             ->components([
-                TextInput::make('name')
-                    ->label(__('Award name'))
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(ignoreRecord: true)
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (Get $get, Set $set, AwardSlugGenerator $slugGenerator, ?string $state): void {
-                        if (blank($get('slug'))) {
-                            $set('slug', $slugGenerator->uniqueSlug((string) $state));
-                        }
-                    }),
-                Select::make('type')
-                    ->label(__('Award type'))
-                    ->options(AwardType::class)
-                    ->required()
-                    ->native(false),
-                TextInput::make('slug')
-                    ->label(__('Award slug'))
-                    ->maxLength(255)
-                    ->alphaDash()
-                    ->unique(ignoreRecord: true)
-                    ->helperText(__('The award page address. Generated from the name when left empty; change it only when the old link may be dropped.'))
-                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
-                Textarea::make('description')
-                    ->label(__('Award description'))
-                    ->maxLength(2000)
-                    ->rows(4),
-                DatePicker::make('established_date')
-                    ->label(__('Award established date'))
-                    ->displayFormat('d.m.Y')
-                    ->maxDate(now())
-                    ->closeOnDateSelection(),
-                FileUpload::make('image_path')
-                    ->label(__('Award image'))
-                    ->disk('public')
-                    ->directory('award-images')
-                    ->visibility('public')
-                    ->acceptedFileTypes([
-                        'image/jpeg',
-                        'image/png',
-                        'image/webp',
-                    ])
-                    ->maxSize(1024)
-                    ->imagePreviewHeight('160')
-                    ->imageEditor()
-                    ->imageEditorAspectRatioOptions(['1:1'])
-                    ->automaticallyResizeImagesMode('cover')
-                    ->automaticallyResizeImagesToWidth('512')
-                    ->automaticallyResizeImagesToHeight('512')
-                    ->automaticallyUpscaleImagesWhenResizing(false)
-                    ->preventFilePathTampering()
-                    ->openable(),
-                Section::make(__('Regulatory framework'))
+                Section::make()
                     ->columns(1)
                     ->components([
-                        FileUpload::make('legislation_path')
-                            ->label(__('Award legislation PDF'))
-                            ->helperText(__('Upload the legislative basis of the award as a single PDF file of up to 10 MB. The file is published on the public disk.'))
-                            ->disk(Award::LEGISLATION_DISK)
-                            ->directory(Award::LEGISLATION_DIRECTORY)
+                        TextInput::make('name')
+                            ->afterLabel(fn (?Award $record) => $record
+                                ? Text::make((string) $record->id)
+                                    ->copyable()
+                                    ->color('primary')
+                                : null
+                            )
+                            ->label(__('Award name'))
+                            ->required()
+                            ->maxLength(255)
+                            ->unique(ignoreRecord: true)
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (
+                                Get $get,
+                                Set $set,
+                                AwardSlugGenerator $slugGenerator,
+                                ?string $state
+                            ): void {
+                                if (blank($get('slug'))) {
+                                    $set('slug', $slugGenerator->uniqueSlug((string) $state));
+                                }
+                            }),
+                        Select::make('type')
+                            ->label(__('Award type'))
+                            ->options(AwardType::class)
+                            ->required()
+                            ->native(false),
+                        TextInput::make('slug')
+                            ->label(__('Award slug'))
+                            ->maxLength(255)
+                            ->alphaDash()
+                            ->unique(ignoreRecord: true)
+                            ->helperText(__('The award page address. Generated from the name when left empty; change it only when the old link may be dropped.'))
+                            ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
+                        Textarea::make('description')
+                            ->label(__('Award description'))
+                            ->maxLength(2000)
+                            ->rows(4),
+                        DatePicker::make('established_date')
+                            ->label(__('Award established date'))
+                            ->displayFormat('d.m.Y')
+                            ->maxDate(now())
+                            ->closeOnDateSelection(),
+                        FileUpload::make('image_path')
+                            ->label(__('Award image'))
+                            ->disk('public')
+                            ->directory('award-images')
                             ->visibility('public')
-                            ->acceptedFileTypes(['application/pdf'])
-                            ->maxSize(10240)
-                            ->previewable(false)
-                            ->downloadable()
-                            ->openable()
-                            ->preventFilePathTampering(),
-                        TextInput::make('legislation_url')
-                            ->label(__('Award legislation URL'))
-                            ->url()
-                            ->maxLength(500)
-                            ->placeholder('https://zakon.rada.gov.ua/laws/show/...')
-                            ->helperText(__('A link to the official document, for example on the Verkhovna Rada website.')),
+                            ->acceptedFileTypes([
+                                'image/jpeg',
+                                'image/png',
+                                'image/webp',
+                            ])
+                            ->maxSize(1024)
+                            ->imagePreviewHeight('160')
+                            ->imageEditor()
+                            ->imageEditorAspectRatioOptions(['1:1'])
+                            ->automaticallyResizeImagesMode('cover')
+                            ->automaticallyResizeImagesToWidth('512')
+                            ->automaticallyResizeImagesToHeight('512')
+                            ->automaticallyUpscaleImagesWhenResizing(false)
+                            ->preventFilePathTampering()
+                            ->openable(),
+                        Section::make(__('Regulatory framework'))
+                            ->contained(false)
+                            ->columns(1)
+                            ->components([
+                                FileUpload::make('legislation_path')
+                                    ->label(__('Award legislation PDF'))
+                                    ->helperText(__('Upload the legislative basis of the award as a single PDF file of up to 10 MB. The file is published on the public disk.'))
+                                    ->disk(Award::LEGISLATION_DISK)
+                                    ->directory(Award::LEGISLATION_DIRECTORY)
+                                    ->visibility('public')
+                                    ->acceptedFileTypes(['application/pdf'])
+                                    ->maxSize(10240)
+                                    ->previewable(false)
+                                    ->downloadable()
+                                    ->openable()
+                                    ->preventFilePathTampering(),
+                                TextInput::make('legislation_url')
+                                    ->label(__('Award legislation URL'))
+                                    ->url()
+                                    ->maxLength(500)
+                                    ->placeholder('https://zakon.rada.gov.ua/laws/show/...')
+                                    ->helperText(__('A link to the official document, for example on the Verkhovna Rada website.')),
+                            ]),
                     ]),
-            ]);
+            ])
+            ->columns(1);
     }
 }

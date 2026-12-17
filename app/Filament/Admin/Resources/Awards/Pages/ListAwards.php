@@ -4,9 +4,7 @@ namespace App\Filament\Admin\Resources\Awards\Pages;
 
 use App\Filament\Admin\Resources\Awards\AwardResource;
 use Filament\Actions\CreateAction;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
-use Filament\Support\Enums\Width;
 
 class ListAwards extends ListRecords
 {
@@ -16,16 +14,7 @@ class ListAwards extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label(__('Add award'))
-                ->modalHeading(__('Add award'))
-                ->modalSubmitActionLabel(__('Add'))
-                ->modalWidth(Width::Large)
-                ->createAnother(false)
-                ->successNotification(
-                    Notification::make()
-                        ->success()
-                        ->title(__('Award added'))
-                ),
+                ->label(__('Add award')),
         ];
     }
 }

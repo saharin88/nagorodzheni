@@ -2,6 +2,7 @@
 
 use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\Admin\Resources\Awardees\Pages\CreateAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\EditAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\ListAwardees;
 use App\Jobs\InflectAwardeeNamesJob;
@@ -156,14 +157,15 @@ it('creates an awardee from the form', function () {
     $decree = Decree::factory()->create(['number' => '123/2026']);
     $award = Award::factory()->create(['name' => 'Герой України']);
 
-    livewire(ListAwardees::class)
-        ->mountAction(CreateAction::class)
-        ->set('mountedActions.0.data.full_name', 'Сидоренко Сидір Сидорович')
-        ->set('mountedActions.0.data.full_name_nominative', 'Сидоренко Сидір Сидорович')
-        ->set('mountedActions.0.data.rank', 'полковник')
-        ->set('mountedActions.0.data.decree_id', $decree->getKey())
-        ->set('mountedActions.0.data.award_id', $award->getKey())
-        ->callMountedAction()
+    livewire(CreateAwardee::class)
+        ->fillForm([
+            'full_name' => 'Сидоренко Сидір Сидорович',
+            'full_name_nominative' => 'Сидоренко Сидір Сидорович',
+            'rank' => 'полковник',
+            'decree_id' => $decree->getKey(),
+            'award_id' => $award->getKey(),
+        ])
+        ->call('create')
         ->assertHasNoFormErrors();
 
     $this->assertDatabaseHas('awardees', [
@@ -180,26 +182,28 @@ it('accepts a rank longer than the former 255-character limit', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
     $rank = str_repeat('радника ', 40); // 320 characters
 
-    livewire(ListAwardees::class)
-        ->mountAction(CreateAction::class)
-        ->set('mountedActions.0.data.full_name', 'Сидоренко Сидір Сидорович')
-        ->set('mountedActions.0.data.rank', $rank)
-        ->set('mountedActions.0.data.decree_id', $decree->getKey())
-        ->set('mountedActions.0.data.award_id', $award->getKey())
-        ->callMountedAction()
+    livewire(CreateAwardee::class)
+        ->fillForm([
+            'full_name' => 'Сидоренко Сидір Сидорович',
+            'rank' => $rank,
+            'decree_id' => $decree->getKey(),
+            'award_id' => $award->getKey(),
+        ])
+        ->call('create')
         ->assertHasNoFormErrors();
 
     expect(Awardee::query()->sole()->rank)->toBe($rank);
 });
 
 it('validates awardee form fields on create', function () {
-    livewire(ListAwardees::class)
-        ->mountAction(CreateAction::class)
-        ->set('mountedActions.0.data.full_name', null)
-        ->set('mountedActions.0.data.rank', null)
-        ->set('mountedActions.0.data.decree_id', null)
-        ->set('mountedActions.0.data.award_id', null)
-        ->callMountedAction()
+    livewire(CreateAwardee::class)
+        ->fillForm([
+            'full_name' => null,
+            'rank' => null,
+            'decree_id' => null,
+            'award_id' => null,
+        ])
+        ->call('create')
         ->assertHasFormErrors([
             'full_name' => 'required',
             'rank' => 'required',
@@ -208,10 +212,10 @@ it('validates awardee form fields on create', function () {
         ]);
 });
 
-it('registers the edit page and keeps create in the modal flow', function () {
+it('registers the edit and create pages', function () {
     $awardee = Awardee::factory()->create();
 
-    expect(AwardeeResource::hasPage('create'))->toBeFalse()
+    expect(AwardeeResource::hasPage('create'))->toBeTrue()
         ->and(AwardeeResource::hasPage('edit'))->toBeTrue();
 
     $this->get(AwardeeResource::getUrl('edit', ['record' => $awardee]))->assertOk();
@@ -250,6 +254,32 @@ it('edits an awardee from the edit page', function () {
         ->and($awardee->award_id)->toBe($newAward->getKey())
         ->and($awardee->decree_id)->toBe($originalDecree->getKey())
         ->and($awardee->is_posthumous)->toBeTrue();
+});
+
+it('shows the edit page heading in the correct grammatical case', function () {
+    $awardee = Awardee::factory()->create();
+
+    $this->get(AwardeeResource::getUrl('edit', ['record' => $awardee]))
+        ->assertOk()
+        ->assertSee('Змінити інформацію про нагородженого');
+});
+
+it('shows the create page heading in the correct grammatical case', function () {
+    $this->get(AwardeeResource::getUrl('create'))
+        ->assertOk()
+        ->assertSee('Додати нагородженого');
+});
+
+it('shows the decree source link under the decree field on the edit page', function () {
+    $decree = Decree::factory()->create([
+        'url' => 'https://www.president.gov.ua/documents/8752026-61465',
+    ]);
+    $awardee = Awardee::factory()->for($decree, 'decree')->create();
+
+    $this->get(AwardeeResource::getUrl('edit', ['record' => $awardee]))
+        ->assertOk()
+        ->assertSee('Указ на сайті Президента України')
+        ->assertSee('href="https://www.president.gov.ua/documents/8752026-61465"', escape: false);
 });
 
 it('queues the nominative names filling for the selected awardees', function () {
@@ -364,13 +394,14 @@ it('rejects a rank longer than the 500-character column', function () {
     $decree = Decree::factory()->create();
     $award = Award::factory()->create();
 
-    livewire(ListAwardees::class)
-        ->mountAction(CreateAction::class)
-        ->set('mountedActions.0.data.full_name', 'Сидоренко Сидір Сидорович')
-        ->set('mountedActions.0.data.rank', str_repeat('а', 501))
-        ->set('mountedActions.0.data.decree_id', $decree->getKey())
-        ->set('mountedActions.0.data.award_id', $award->getKey())
-        ->callMountedAction()
+    livewire(CreateAwardee::class)
+        ->fillForm([
+            'full_name' => 'Сидоренко Сидір Сидорович',
+            'rank' => str_repeat('а', 501),
+            'decree_id' => $decree->getKey(),
+            'award_id' => $award->getKey(),
+        ])
+        ->call('create')
         ->assertHasFormErrors(['rank' => 'max']);
 });
 

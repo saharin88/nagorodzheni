@@ -2,11 +2,16 @@
 
 namespace App\Filament\Admin\Resources\Awardees\Schemas;
 
+use App\Models\Awardee;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class AwardeeForm
 {
@@ -14,38 +19,65 @@ class AwardeeForm
     {
         return $schema
             ->components([
-                TextInput::make('full_name')
-                    ->label(__('Awardee full name'))
-                    ->required()
-                    ->maxLength(255),
-                TextInput::make('full_name_nominative')
-                    ->label(__('Awardee full name (nominative case)'))
-                    ->maxLength(255),
-                Textarea::make('rank')
-                    ->label(__('Rank'))
-                    ->required()
-                    // The column holds a free-form phrase (position, title and
-                    // organisation), so the rank is a textarea. The cap matches the
-                    // 500-character column instead of keeping a hidden 255 limit.
-                    ->maxLength(500)
-                    ->rows(2),
-                Select::make('decree_id')
-                    ->label(__('Decree'))
-                    ->relationship('decree', 'number')
-                    ->searchable()
-                    ->preload()
-                    ->disabled(fn (string $context) => $context === 'edit')
-                    ->required(),
-                Select::make('award_id')
-                    ->label(__('Award'))
-                    ->relationship('award', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                Toggle::make('is_posthumous')
-                    ->label(__('Is posthumous'))
-                    ->inline()
-                    ->default(0),
+                Section::make()
+                    ->columns(1)
+                    ->components([
+                        TextInput::make('full_name')
+                            ->afterLabel(fn (?Awardee $record) => $record
+                                ? Text::make((string) $record->id)
+                                    ->copyable()
+                                    ->color('primary')
+                                : null
+                            )
+                            ->label(__('Awardee full name'))
+                            ->required()
+                            ->maxLength(255),
+                        TextInput::make('full_name_nominative')
+                            ->label(__('Awardee full name (nominative case)'))
+                            ->maxLength(255),
+                        Textarea::make('rank')
+                            ->label(__('Rank'))
+                            ->required()
+                            // The column holds a free-form phrase (position, title and
+                            // organisation), so the rank is a textarea. The cap matches the
+                            // 500-character column instead of keeping a hidden 255 limit.
+                            ->maxLength(500)
+                            ->rows(2),
+                        Select::make('decree_id')
+                            ->label(__('Decree'))
+                            ->relationship('decree', 'number')
+                            ->searchable()
+                            ->preload()
+                            ->disabled(fn (string $context) => $context === 'edit')
+                            ->helperText(function (?Awardee $record, string $context): ?HtmlString {
+                                if ($context !== 'edit') {
+                                    return null;
+                                }
+
+                                $url = Str::sanitizeUrl($record?->decree->url ?? '');
+
+                                if (blank($url)) {
+                                    return null;
+                                }
+
+                                return new HtmlString(sprintf(
+                                    '<a href="%s" target="_blank" rel="noopener noreferrer" class="underline">%s</a>',
+                                    e($url),
+                                    e(__('Decree on the President of Ukraine website')),
+                                ));
+                            })
+                            ->required(),
+                        Select::make('award_id')
+                            ->label(__('Award'))
+                            ->relationship('award', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        Toggle::make('is_posthumous')
+                            ->label(__('Is posthumous'))
+                            ->inline()
+                            ->default(0),
+                    ]),
             ])
             ->columns(1);
     }

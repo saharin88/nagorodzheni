@@ -2,19 +2,18 @@
 
 namespace App\Filament\Admin\Resources\Awardees\Tables;
 
-use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\AwardTypeFilter;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
-use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
@@ -36,6 +35,12 @@ class AwardeesTable
             ->paginated([5, 10, 25, 50, 500, 1000])
             ->defaultSort('full_name')
             ->columns(components: [
+                TextColumn::make('id')
+                    ->label('ID')
+                    ->alignCenter()
+                    ->sortable()
+                    ->copyable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('rank')
                     ->label(__('Rank'))
                     ->alignCenter()
@@ -43,12 +48,6 @@ class AwardeesTable
                     ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
                     ->searchable()
                     ->sortable()
-                    ->toggleable(),
-                TextColumn::make('id')
-                    ->label('ID')
-                    ->alignCenter()
-                    ->sortable()
-                    ->copyable()
                     ->toggleable(),
                 TextColumn::make('full_name')
                     ->label(__('Awardee full name'))
@@ -168,9 +167,7 @@ class AwardeesTable
             ->filtersFormColumns(2)
             ->recordActions([
                 ActionGroup::make([
-                    Action::make('edit')
-                        ->icon(Heroicon::OutlinedPencilSquare)
-                        ->url(fn (Awardee $record): string => AwardeeResource::getUrl('edit', ['record' => $record])),
+                    EditAction::make(),
                     DeleteAction::make(),
                 ]),
             ])

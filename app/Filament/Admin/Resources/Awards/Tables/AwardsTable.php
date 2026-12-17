@@ -5,13 +5,12 @@ namespace App\Filament\Admin\Resources\Awards\Tables;
 use App\Contracts\AwardMerger;
 use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
-use App\Filament\Admin\Resources\Awards\AwardResource;
 use App\Models\Award;
-use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -32,6 +31,12 @@ class AwardsTable
             ->defaultSort('sort')
             ->reorderable('sort')
             ->columns([
+                TextColumn::make('id')
+                    ->label('ID')
+                    ->alignCenter()
+                    ->sortable()
+                    ->copyable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 ViewColumn::make('image_path')
                     ->label('')
                     ->view('filament.tables.columns.award-image')
@@ -39,12 +44,6 @@ class AwardsTable
                     ->extraCellAttributes(['class' => 'text-center'])
                     ->toggleable()
                     ->disabledClick(),
-                TextColumn::make('id')
-                    ->label('ID')
-                    ->alignCenter()
-                    ->sortable()
-                    ->copyable()
-                    ->toggleable(),
                 TextColumn::make('name')
                     ->label(__('Award name'))
                     ->formatStateUsing(fn (string $state): string => Str::ucfirst($state))
@@ -53,25 +52,8 @@ class AwardsTable
                 TextColumn::make('type')
                     ->label(__('Award type'))
                     ->badge()
-                    ->sortable(query: function (Builder $query, string $direction): Builder {
-                        $cases = [];
-
-                        foreach (AwardType::cases() as $index => $type) {
-                            $cases[] = "WHEN '{$type->value}' THEN {$index}";
-                        }
-
-                        $direction = strtolower($direction) === 'desc' ? 'desc' : 'asc';
-
-                        // @phpstan-ignore argument.type (the CASE expression is composed from the enum cases, while Larastan insists on a literal string)
-                        return $query->orderByRaw(sprintf(
-                            'CASE %s %s ELSE %d END %s',
-                            $query->qualifyColumn('type'),
-                            implode(' ', $cases),
-                            count(AwardType::cases()),
-                            $direction,
-                        ));
-                    })
-                    ->toggleable(),
+                    ->alignCenter()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('established_date')
                     ->label(__('Award established date'))
                     ->date('d.m.Y')
@@ -114,9 +96,7 @@ class AwardsTable
                     ->native(false),
             ])
             ->recordActions([
-                Action::make('edit')
-                    ->icon(Heroicon::OutlinedPencilSquare)
-                    ->url(fn (Award $record): string => AwardResource::getUrl('edit', ['record' => $record])),
+                EditAction::make(),
                 DeleteAction::make(),
             ])
             ->toolbarActions([

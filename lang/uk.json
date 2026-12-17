@@ -247,5 +247,7 @@
     "Awardee records queued for Wikipedia sync: :count": "Записів нагороджених поставлено в чергу синхронізації Вікіпедії: :count",
     "Queued jobs: :count": "Поставлено в чергу завдань: :count",
     "The --:option option must be a positive integer.": "Опція --:option має бути додатним цілим числом.",
-    "Wikipedia profiles synchronization job failed.": "Завдання синхронізації профілів Вікіпедії завершилось помилкою."
+    "Wikipedia profiles synchronization job failed.": "Завдання синхронізації профілів Вікіпедії завершилось помилкою.",
+    "Edit award information": "Змінити інформацію про нагороду",
+    "Edit awardee information": "Змінити інформацію про нагородженого"
 }
