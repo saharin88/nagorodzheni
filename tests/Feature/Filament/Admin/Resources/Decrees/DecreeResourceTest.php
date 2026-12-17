@@ -5,8 +5,6 @@ use App\Contracts\DecreeAmendmentImporter as DecreeAmendmentImporterContract;
 use App\Contracts\DecreeMetaParser;
 use App\Enums\AwardType;
 use App\Exceptions\DecreeParseException;
-use App\Filament\Admin\Resources\Decrees\DecreeResource;
-use App\Filament\Admin\Resources\Decrees\Pages\EditDecree;
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
 use App\Models\Award;
 use App\Models\Awardee;
@@ -172,7 +170,7 @@ it('validates decree form fields on create', function () {
         ]);
 });
 
-it('exposes decree editing actions and opens the edit page', function () {
+it('does not expose decree editing actions', function () {
     $decree = Decree::factory()->create([
         'number' => '126/2026',
         'date' => '2026-09-11',
@@ -180,12 +178,7 @@ it('exposes decree editing actions and opens the edit page', function () {
     ]);
 
     livewire(ListDecrees::class)
-        ->assertActionExists(TestAction::make('edit')->table($decree));
-
-    livewire(EditDecree::class, ['record' => $decree->getRouteKey()])
-        ->assertOk();
-
-    $this->get(DecreeResource::getUrl('edit', ['record' => $decree]))->assertOk();
+        ->assertActionDoesNotExist(TestAction::make('edit')->table($decree));
 });
 
 it('counts the awardees of every decree and separates the posthumous ones', function () {

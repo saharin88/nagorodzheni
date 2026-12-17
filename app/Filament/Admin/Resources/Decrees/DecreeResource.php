@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Resources\Decrees;
 
-use App\Filament\Admin\Resources\Decrees\Pages\EditDecree;
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
 use App\Filament\Admin\Resources\Decrees\Schemas\DecreeForm;
 use App\Filament\Admin\Resources\Decrees\Tables\DecreesTable;
@@ -49,6 +48,11 @@ class DecreeResource extends Resource
         return DecreesTable::configure($table);
     }
 
+    public static function canEdit(Model $record): bool
+    {
+        return false;
+    }
+
     /**
      * A decree that still has award records cannot be deleted.
      *
@@ -77,7 +81,6 @@ class DecreeResource extends Resource
     {
         return [
             'index' => ListDecrees::route('/'),
-            'edit' => EditDecree::route('/{record}/edit'),
         ];
     }
 }
