@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Contracts\AwardDecreeListParser as AwardDecreeListParserContract;
 use App\Contracts\DecreeHtmlFetcher;
 use App\Exceptions\DecreeParseException;
+use Carbon\CarbonImmutable;
+use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Str;
 use Throwable;
@@ -31,11 +33,11 @@ class PresidentAwardDecreeListParser implements AwardDecreeListParserContract
     ) {}
 
     /**
-     * @return list<array{number: string, url: string}>
+     * @return list<array{number: string, url: string, date?: string}>
      */
     public function getDecrees(string $listUrl): array
     {
-        /** @var array<string, array{number: string, url: string}> $decrees */
+        /** @var array<string, array{number: string, url: string, date?: string}> $decrees */
         $decrees = [];
         $pageUrl = $listUrl;
 
@@ -59,16 +61,51 @@ class PresidentAwardDecreeListParser implements AwardDecreeListParserContract
 
                 // A decree that moves to the next page between the requests is listed
                 // twice, so the number keeps it once.
-                $decrees[$number] ??= [
+                $decree = [
                     'number' => $number,
                     'url' => $url,
                 ];
+
+                $date = $this->parseDocDate($item);
+
+                if ($date !== null) {
+                    $decree['date'] = $date;
+                }
+
+                $decrees[$number] ??= $decree;
             }
 
             $pageUrl = $this->getNextPageUrl($document, $listUrl, $page);
         }
 
         return array_values($decrees);
+    }
+
+    /**
+     * Read the date of the decree from the list item, when the item carries one.
+     *
+     * The old decrees do not write the date in the body of the document, while the list
+     * of every search gives the date the decree was signed, so the synchronizer takes it
+     * from here instead of failing to parse the page.
+     */
+    private function parseDocDate(Element $item): ?string
+    {
+        $text = Str::squish((string) $item->querySelector('.doc_date')?->textContent);
+        $text = trim((string) preg_replace('/\s+року$/u', '', $text));
+
+        if (preg_match('/^(?<day>\d{1,2})\s+(?<month>[а-яіїєґ]+)\s+(?<year>\d{4})$/ui', $text, $matches) !== 1) {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::createFromLocaleFormat(
+                '!j F Y',
+                'uk',
+                sprintf('%d %s %d', (int) $matches['day'], $matches['month'], (int) $matches['year']),
+            )->toDateString();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
