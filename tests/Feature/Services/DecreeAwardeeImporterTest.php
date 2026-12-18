@@ -189,6 +189,52 @@ it('normalizes the award name the parser hands over', function () {
         ->and($award->type)->toBe(AwardType::PresidentialDistinction);
 });
 
+it('stores the straight apostrophe in the name and the rank', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([[
+            'full_name' => "ЛУК\u{2019}ЯНЕНКА Олександра \u{02BC}Володимировича",
+            'rank' => "директора ТОВ \u{2018}Слов\u{0060}янські \u{00B4}двори\u{FF07}»",
+            'award' => 'орден «За заслуги» ІІІ ступеня',
+            'is_posthumous' => false,
+        ]]);
+
+    app(DecreeAwardeeImporter::class)->import($decree);
+
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => "ЛУК'ЯНЕНКА Олександра 'Володимировича",
+        'rank' => "директора ТОВ 'Слов'янські 'двори'»",
+    ]);
+});
+
+it('keeps a straight apostrophe in the name and the rank as it is', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([[
+            'full_name' => "ЛУК'ЯНЕНКА Олександра Володимировича",
+            'rank' => "директора ТОВ «Слов'янський двір»",
+            'award' => 'орден «За заслуги» ІІІ ступеня',
+            'is_posthumous' => false,
+        ]]);
+
+    app(DecreeAwardeeImporter::class)->import($decree);
+
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => "ЛУК'ЯНЕНКА Олександра Володимировича",
+        'rank' => "директора ТОВ «Слов'янський двір»",
+    ]);
+});
+
 it('reuses an award stored in another spelling instead of creating a duplicate', function () {
     $decree = Decree::factory()->create();
     Queue::fake([InflectAwardeeNamesJob::class]);
