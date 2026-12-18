@@ -14,6 +14,7 @@ class DecreeAwardeeImporter
     public function __construct(
         private readonly DecreeAwardeeParser $decreeAwardeeParser,
         private readonly AwardNameNormalizer $awardNameNormalizer,
+        private readonly ApostropheNormalizer $apostropheNormalizer,
     ) {}
 
     public function import(Decree $decree): int
@@ -57,9 +58,14 @@ class DecreeAwardeeImporter
                     $awardIdsByKey[$awardKey] = (int) $award->getKey();
                 }
 
+                // The name and the rank keep one apostrophe style, so the same person
+                // imported from another spelling of the decree still finds the record.
+                $fullName = $this->apostropheNormalizer->normalize($parsedAwardee['full_name']);
+                $rank = $this->apostropheNormalizer->normalize($parsedAwardee['rank']);
+
                 $decree->awardees()->firstOrCreate([
-                    'full_name' => $parsedAwardee['full_name'],
-                    'rank' => $parsedAwardee['rank'],
+                    'full_name' => $fullName,
+                    'rank' => $rank,
                     'award_id' => $awardIdsByKey[$awardKey],
                     'is_posthumous' => $parsedAwardee['is_posthumous'],
                 ]);
