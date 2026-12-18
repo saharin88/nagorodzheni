@@ -47,7 +47,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
             }
 
             try {
-                $result = $this->importDecree($decree['url']);
+                $result = $this->importDecree($decree['url'], $decree['date'] ?? null);
 
                 $awardees += $result['awardees'];
                 $amendments += $result['amendments'];
@@ -83,12 +83,12 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
      *
      * @return array{awardees: int, amendments: int}
      */
-    private function importDecree(string $decreeUrl): array
+    private function importDecree(string $decreeUrl, ?string $date = null): array
     {
         $decree = Decree::query()->firstOrCreate([
             'number' => $this->metaParser->getDecreeNumber($decreeUrl),
         ], [
-            'date' => $this->metaParser->getDecreeDate($decreeUrl),
+            'date' => $date ?? $this->metaParser->getDecreeDate($decreeUrl)->toDateString(),
             'url' => $decreeUrl,
             'is_hero' => $this->metaParser->isHeroDecree($decreeUrl),
             'is_amendment' => $this->metaParser->isAmendmentDecree($decreeUrl),
@@ -122,7 +122,7 @@ class AwardDecreeSynchronizer implements AwardDecreeSynchronizerContract
      * is idempotent and a later run picks up what this one misses. Only a run that
      * cannot read a single search fails.
      *
-     * @return array{decrees: list<array{number: string, url: string}>, failedSearches: int}
+     * @return array{decrees: list<array{number: string, url: string, date?: string}>, failedSearches: int}
      *
      * @throws DecreeParseException when no decree search can be read
      */

@@ -18,7 +18,7 @@ interface AwardDecreeListParser
      * is narrowed to the recent decrees alone would silently lose the older ones that a
      * broader search brings in.
      *
-     * @return list<array{number: string, url: string}> the decrees of every page, newest first
+     * @return list<array{number: string, url: string, date?: string}> the decrees of every page, newest first
      */
     public function getDecrees(string $listUrl): array;
 }

@@ -41,18 +41,22 @@ it('parses the decrees of the search page, newest first', function () {
         [
             'number' => '904/2026',
             'url' => 'https://www.president.gov.ua/documents/9042026-61557',
+            'date' => '2026-09-14',
         ],
         [
             'number' => '902/2026',
             'url' => 'https://www.president.gov.ua/documents/9022026-61581',
+            'date' => '2026-09-14',
         ],
         [
             'number' => '897/2026',
             'url' => 'https://www.president.gov.ua/documents/8972026-61565',
+            'date' => '2026-09-12',
         ],
         [
             'number' => '875/2026',
             'url' => 'https://www.president.gov.ua/documents/8752026-61465',
+            'date' => '2026-09-04',
         ],
     ]);
 });

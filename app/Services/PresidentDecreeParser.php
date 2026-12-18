@@ -49,7 +49,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      * імені Бориса Патона 2026 року:", because the decrees that award prizes number
      * the clauses that follow the preamble.
      */
-    private const string AWARD_PARAGRAPH_PATTERN = '/^(?:\d+\.\s*)?(?<verb>Нагородити|Присвоїти|Присудити)\s+(?<award>.+)$/u';
+    private const string AWARD_PARAGRAPH_PATTERN = '/^(?:\d+\.\s*)?(?<verb>Нагородити|Присвоїти|Присудити)\s+(?<award>.+)$/iu';
 
     /**
      * The awarding verb that opens the paragraph, however the paragraph is numbered.
@@ -73,7 +73,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     /** Every character a decree may write the dash of the rank with. */
     private const string DASH_CLASS = self::HYPHEN_CLASS.self::PHRASE_DASH_CLASS;
 
-    private const string AWARD_VERB_PATTERN = '/^(?:\d+\.\s*)?(?:Нагородити|Присвоїти|Присудити)\s+/u';
+    private const string AWARD_VERB_PATTERN = '/^(?:\d+\.\s*)?(?:Нагородити|Присвоїти|Присудити)\s+/iu';
 
     /**
      * An awarding paragraph that carries its awardee too is split on the awardee name,
@@ -255,6 +255,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         'заслуженим працівник освіти україни' => 'заслужений працівник освіти україни',
         'заслуженим працівник соціальної сфери україни' => 'заслужений працівник соціальної сфери україни',
         'заслуженим працівник сільського господарства україни' => 'заслужений працівник сільського господарства україни',
+        'заслужений працівник сільського господартва україни' => 'заслужений працівник сільського господарства україни',
         'заслуженим юрист україни' => 'заслужений юрист україни',
         'заслуженний лікар україни' => 'заслужений лікар україни',
         'заслужний юрист україни' => 'заслужений юрист україни',
@@ -346,6 +347,12 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
      */
     private const string PRIZE_NAME_PATTERN = '/[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`]*(?:['.self::HYPHEN_CLASS.'][А-ЯІЇЄҐ’\'ʼ`]+)*(?:\s+[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`]*(?:['.self::HYPHEN_CLASS.'][А-ЯІЇЄҐ]?[а-яіїєґ’\'ʼ`]+)*){1,2}(?:\s+[а-яіїєґ’\'ʼ`]+(?=\s*['.self::DASH_CLASS.']\s))?/u';
 
+    /** @var array<string, string> */
+    private array $numberCache = [];
+
+    /** @var array<string, string> */
+    private array $htmlCache = [];
+
     /** @var array<string, array{number: string, date: string}> */
     private array $runtimeCache = [];
 
@@ -365,7 +372,38 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
 
     public function getDecreeNumber(string $decreeUrl): string
     {
-        return $this->getParsedMeta($decreeUrl)['number'];
+        if (isset($this->numberCache[$decreeUrl])) {
+            return $this->numberCache[$decreeUrl];
+        }
+        $document = HTMLDocument::createFromString($this->fetchCachedHtml($decreeUrl), LIBXML_NOERROR);
+        $this->assertSupportedDecree($this->buildDescriptionHaystack($document), $decreeUrl);
+        $number = $this->parseDecreeNumber($document, $decreeUrl);
+        // The legacy decrees of 2000-2004 do not write the date into the body of the
+        // document, so the synchronizer takes it from the search list; the malformed
+        // dates of the later decrees still have to fail the import here.
+        if (! $this->isLegacyDecree($number)) {
+            $this->parseDecreeDate($document, $decreeUrl);
+        }
+
+        return $this->numberCache[$decreeUrl] = $number;
+    }
+
+    /**
+     * Tell whether the decree belongs to the legacy documents that carry no body date.
+     */
+    private function isLegacyDecree(string $number): bool
+    {
+        $year = (int) explode('/', $number, 2)[1];
+
+        return $year <= 2004;
+    }
+
+    /**
+     * Fetch the page of the decree once per parser instance.
+     */
+    private function fetchCachedHtml(string $decreeUrl): string
+    {
+        return $this->htmlCache[$decreeUrl] ??= $this->htmlFetcher->fetchHtml($decreeUrl);
     }
 
     public function getDecreeDate(string $decreeUrl): CarbonImmutable
@@ -423,7 +461,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function getParsedMeta(string $decreeUrl): array
     {
         return $this->runtimeCache[$decreeUrl] ??= $this->parseMeta(
-            $this->htmlFetcher->fetchHtml($decreeUrl),
+            $this->fetchCachedHtml($decreeUrl),
             $decreeUrl
         );
     }
@@ -450,7 +488,8 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
 
         if (
             ! str_contains($haystack, self::STATE_AWARDS_DESCRIPTION_MARKER)
-            && ! str_contains($haystack, self::HERO_OF_UKRAINE_DESCRIPTION_MARKER)
+            && ! (str_contains($haystack, self::HERO_OF_UKRAINE_DESCRIPTION_MARKER)
+                && preg_match(self::HERO_OF_UKRAINE_CONFERRAL_PATTERN, $haystack) === 1)
             && preg_match(self::HONORARY_TITLE_DESCRIPTION_PATTERN, $haystack) !== 1
             && preg_match(self::AWARDING_DESCRIPTION_PATTERN, $haystack) !== 1
             && ! $this->isPrizeDescription($haystack)
@@ -484,12 +523,12 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         $twitterDescription = trim((string) $document->querySelector('meta[name="twitter:description"]')?->getAttribute('content'));
         $shortDesc = trim((string) $document->querySelector('.short_desc p')?->textContent);
 
-        return mb_strtoupper(implode(' ', array_filter([
+        return Str::squish(mb_strtoupper(implode(' ', array_filter([
             $description,
             $ogDescription,
             $twitterDescription,
             $shortDesc,
-        ])));
+        ]))));
     }
 
     private function parseDecreeNumber(HTMLDocument $document, string $decreeUrl): string
@@ -675,27 +714,56 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function readBlocks(Element $articleBody): array
     {
         $blocks = [];
-
         foreach ($articleBody->querySelectorAll('.document_full') as $container) {
-            foreach ($container->children as $block) {
-                if (strtolower((string) $block->nodeName) === 'table') {
-                    $this->appendTableRows($blocks, $block);
-
-                    continue;
-                }
-                $this->appendBlockText($blocks, $block);
-            }
+            $this->readContainerChildren($container, $blocks);
         }
-
         if ($blocks !== []) {
             return $blocks;
         }
-
         foreach ($articleBody->querySelectorAll('p') as $paragraph) {
             $this->appendBlockText($blocks, $paragraph);
         }
 
         return $blocks;
+    }
+
+    /**
+     * Read the children of the decree container in document order.
+     *
+     * A decree wraps its headings and tables in plain blocks, and an old decree
+     * sometimes leaves a container unclosed, which puts the rest of the decree inside
+     * it, so a block that carries nested blocks is read recursively instead of having
+     * the text of its tables glued into one paragraph.
+     *
+     * @param  list<string>  $blocks
+     */
+    private function readContainerChildren(Element $container, array &$blocks): void
+    {
+        foreach ($container->childNodes as $child) {
+            if ($child->nodeName === '#text') {
+                $this->appendPlainText($blocks, $child->textContent);
+
+                continue;
+            }
+            if (! $child instanceof Element) {
+                continue;
+            }
+            $nodeName = strtolower((string) $child->nodeName);
+            if ($nodeName === 'table') {
+                $this->appendTableRows($blocks, $child);
+
+                continue;
+            }
+            if ($nodeName === 'br') {
+                continue;
+            }
+            if ($child->querySelector('div, p, table, li, ul, ol') !== null) {
+                $this->readContainerChildren($child, $blocks);
+
+                continue;
+            }
+            $this->appendBlockText($blocks, $child);
+        }
     }
 
     /**
@@ -712,30 +780,81 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function appendTableRows(array &$blocks, Element $table): void
     {
         foreach ($table->querySelectorAll('tr') as $row) {
-            $cells = [];
+            $cellBlocks = [];
             foreach ($row->querySelectorAll('td, th') as $cell) {
-                $text = $this->extractTextWithSpaces($cell);
-                if ($text !== '') {
-                    $cells[] = $text;
+                $parts = $this->extractCellBlocks($cell);
+                if ($parts !== []) {
+                    $cellBlocks[] = $parts;
                 }
             }
-            $text = Str::squish(implode(' ', $cells));
-            if ($text !== '') {
-                $blocks[] = $text;
+            $rowCount = max(array_map(count(...), $cellBlocks) ?: [0]);
+            // An old decree sometimes puts several awardees of the same award in one
+            // table row, separated by a blank line in every cell, so the row is read
+            // as several rows with the cells paired by their position.
+            for ($index = 0; $index < $rowCount; $index++) {
+                $cells = [];
+                foreach ($cellBlocks as $parts) {
+                    if (isset($parts[$index])) {
+                        $cells[] = $parts[$index];
+                    }
+                }
+                $text = Str::squish(implode(' ', $cells));
+                if ($text !== '') {
+                    $blocks[] = $text;
+                }
             }
         }
     }
 
     /**
-     * Read the text of an element, keeping its paragraphs and line breaks apart.
+     * Read the blocks of one table cell, split apart where the cell puts a blank line.
      *
-     * The textContent of an element glues the paragraphs together, as in
-     * "АБДУЛЛАЄВІЙАміде", while the name and its given name stand in separate
-     * paragraphs of the cell, so a space is put at every boundary of a child element.
+     * @return list<string>
      */
-    private function extractTextWithSpaces(Element $element): string
+    private function extractCellBlocks(Element $cell): array
     {
-        $text = '';
+        $raw = '';
+        $this->appendTextWithBreaks($cell, $raw);
+        $raw = $this->restoreHyphenatedBreaks($raw);
+        $parts = preg_split('/(?:\x{0001}\s*){2,}/u', trim($raw)) ?: [];
+        $blocks = [];
+        foreach ($parts as $part) {
+            $text = $this->finishTextWithBreaks($part);
+            if ($text !== '') {
+                $blocks[] = $text;
+            }
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * Glue the line wraps that break a word or a compound surname back together.
+     *
+     * An old decree wraps a long word or a compound surname across a line break,
+     * leaving a hyphen before "<br>", as in "сільськогоспо-<br>дарського" or
+     * "МАКЕДОНСЬКІЙ-<br>МІНАЙЛЮК", so the break is glued back to the hyphen.
+     */
+    private function restoreHyphenatedBreaks(string $text): string
+    {
+        $text = (string) preg_replace('/[-\x{2010}\x{2011}]\s*\x{0001}\s*(?=\p{Ll})/u', '', $text);
+
+        return (string) preg_replace('/[-\x{2010}\x{2011}]\s*\x{0001}\s*(?=\p{Lu})/u', '-', $text);
+    }
+
+    /**
+     * Turn the remaining line breaks into spaces and squeeze the text.
+     */
+    private function finishTextWithBreaks(string $text): string
+    {
+        return Str::squish((string) preg_replace('/\x{0001}/u', ' ', $text));
+    }
+
+    /**
+     * Read the text of an element keeping a marker at every line break.
+     */
+    private function appendTextWithBreaks(Element $element, string &$text): void
+    {
         foreach ($element->childNodes as $child) {
             if ($child->nodeName === '#text') {
                 $text .= $child->textContent;
@@ -746,14 +865,14 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                 continue;
             }
             if (strtolower((string) $child->nodeName) === 'br') {
-                $text .= ' ';
+                $text .= "\u{0001}";
 
                 continue;
             }
-            $text .= ' '.$this->extractTextWithSpaces($child).' ';
+            $text .= ' ';
+            $this->appendTextWithBreaks($child, $text);
+            $text .= ' ';
         }
-
-        return Str::squish($text);
     }
 
     /**
@@ -795,9 +914,12 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             if ($text === '') {
                 continue;
             }
-            // A decree omits the line break between two awardees from time to time,
-            // as in "… районної лікарні ВЕРХОВОДА Сергія Івановича - начальника …",
-            // so the second awardee is split back into a line of its own.
+
+            // The old decrees write the awarding verb at the end of the preamble,
+            // as in "... присвоїти почесні звання:", so the clause is cut out of
+            // the preamble before it is read as a block of its own.
+            $text = $this->extractAwardingClause($text) ?? $text;
+
             $startsAsAwardee = preg_match('/^[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`-]+\s+[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]+/u', $text) === 1;
             $parts = $startsAsAwardee
                 ? (preg_split(
@@ -809,7 +931,13 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                 : [$text];
             foreach ($parts as $part) {
                 $lastKey = array_key_last($blockLines);
-                if ($lastKey !== null && ! $this->startsAwardeeLine($part) && ! $this->isHonoraryTitleHeading($part)) {
+                $startsAward = preg_match(self::AWARD_PARAGRAPH_PATTERN, $part) === 1
+                    || $this->isHonoraryAwardingParagraph($part);
+                $continuesHonoraryHeading = $lastKey !== null
+                    && $this->isHonoraryTitleHeading($blockLines[$lastKey])
+                    && $this->isHonoraryTitleHeading($part);
+                if ($lastKey !== null && ! $startsAward && ! $this->startsAwardeeLine($part)
+                    && (! $this->isHonoraryTitleHeading($part) || $continuesHonoraryHeading)) {
                     $blockLines[$lastKey] .= ' '.$part;
 
                     continue;
@@ -820,6 +948,48 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         foreach ($blockLines as $text) {
             $blocks[] = $text;
         }
+    }
+
+    /**
+     * Append a plain text node of the old decree markup as a block of its own.
+     *
+     * @param  list<string>  $blocks
+     */
+    private function appendPlainText(array &$blocks, string $text): void
+    {
+        $text = Str::squish($text);
+
+        if ($text === '') {
+            return;
+        }
+
+        $blocks[] = $this->extractAwardingClause($text) ?? $text;
+    }
+
+    /**
+     * Cut the awarding clause out of the preamble it ends with.
+     *
+     * A preamble that carries the verb itself, as in "За ... присвоїти почесні звання:",
+     * is read as the awarding paragraph, so that the awardees that follow belong to an
+     * award instead of being dropped.
+     */
+    private function extractAwardingClause(string $text): ?string
+    {
+        if (preg_match(self::AWARD_PARAGRAPH_PATTERN, $text) === 1) {
+            return $text;
+        }
+
+        if (preg_match('/постановляю\s*:?\s*(?<clause>(?:Нагородити|Присвоїти|Присудити)\s+.+)$/ui', $text, $matches) === 1) {
+            return trim($matches['clause']);
+        }
+
+        if (preg_match('/^За\s+/ui', $text) === 1
+            && preg_match('/(?<![\p{L}])(?<clause>(?:Нагородити|Присвоїти|Присудити)\s+.+)$/ui', $text, $matches) === 1
+        ) {
+            return trim($matches['clause']);
+        }
+
+        return null;
     }
 
     /**
@@ -841,11 +1011,37 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     }
 
     /**
-     * Fix the Latin letters the site mistypes in place of Cyrillic lookalikes inside names.
+     * Fix the Latin letters and digits the site mistypes in place of Cyrillic lookalikes
+     * inside names, as in "МУШТУ Андр1я" or "ЛOMA3I".
+     *
+     * A token is rewritten only when it already carries a Cyrillic letter, so genuine
+     * Latin words and Roman numerals stay as they are.
      */
     private function normalizeLookalikes(string $text): string
     {
-        return (string) preg_replace('/(?<![A-Za-z])C(?=[А-ЯІЇЄҐа-яіїєґ])/u', 'С', $text);
+        $text = (string) preg_replace('/(?<![A-Za-z])C(?=[А-ЯІЇЄҐа-яіїєґ])/u', 'С', $text);
+        /** @var array<string, string> $lookalikes */
+        static $lookalikes = [
+            'A' => 'А', 'B' => 'В', 'C' => 'С', 'E' => 'Е', 'H' => 'Н', 'I' => 'І', 'K' => 'К',
+            'M' => 'М', 'O' => 'О', 'P' => 'Р', 'T' => 'Т', 'X' => 'Х', 'Y' => 'У', 'L' => 'І',
+            'a' => 'а', 'b' => 'в', 'c' => 'с', 'e' => 'е', 'h' => 'н', 'i' => 'і', 'k' => 'к',
+            'm' => 'м', 'o' => 'о', 'p' => 'р', 't' => 'т', 'x' => 'х', 'y' => 'у', 'u' => 'у',
+            'l' => 'і',
+            '0' => 'о', '1' => 'і', '3' => 'з',
+        ];
+
+        return (string) preg_replace_callback(
+            '/\S+/u',
+            static function (array $matches) use ($lookalikes): string {
+                $token = $matches[0];
+                if (preg_match('/[А-ЯІЇЄҐа-яіїєґ]/u', $token) !== 1) {
+                    return $token;
+                }
+
+                return strtr($token, $lookalikes);
+            },
+            $text,
+        );
     }
 
     /**
@@ -866,7 +1062,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         // A state prize is conferred with its own verb, and the paragraph that confers it
         // may open the list of its laureates itself, so the title of the prize is cut off
         // the text the laureates are read from.
-        if ($matches['verb'] === self::PRIZE_AWARD_VERB) {
+        if (mb_strtolower($matches['verb']) === mb_strtolower(self::PRIZE_AWARD_VERB)) {
             return [
                 'award' => $prizeAwardName ?? $this->parsePrizeAwardName($matches['award']),
                 'awardee' => $this->stripPrizeDesignation($text),
@@ -874,20 +1070,16 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             ];
         }
 
+        $reversedAward = $this->splitReversedAwardSentence((string) $matches['award']);
+        if ($reversedAward !== null) {
+            return $reversedAward;
+        }
         // An honorary title paragraph may quote an all-caps title that looks like an
         // inline awardee, so the honorary title is read before the inline split.
-        $honoraryTitle = $this->parseHonoraryAwardText((string) $matches['award']);
-
-        if ($honoraryTitle !== null) {
-            return [
-                'award' => $honoraryTitle === ''
-                    ? self::HONORARY_TITLE_MARKER
-                    : $this->awardNameNormalizer->honoraryTitle($honoraryTitle),
-                'awardee' => null,
-                'all_posthumous' => false,
-            ];
+        $honoraryParagraph = $this->parseHonoraryAwardParagraph((string) $matches['award']);
+        if ($honoraryParagraph !== null) {
+            return $honoraryParagraph;
         }
-
         $inline = $this->splitInlineAwardee($matches['award']);
         $awardName = $inline === null ? $text : $inline['award'];
         $awardee = $inline['awardee'] ?? null;
@@ -960,28 +1152,86 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     }
 
     /**
-     * Read the honorary title a paragraph names, if it confers honorary titles at all.
+     * Read a sentence the old decree writes with the award behind the awardee.
      *
-     * An empty string means the paragraph opens the list of honorary titles rather than
-     * names one of them; null means the paragraph is not about honorary titles.
+     * Some old decrees put the awardee first, as in "Нагородити ТЮРІНА Володимира
+     * Миколайовича - рядового Прикордонних військ України, орденом "За мужність"
+     * III ступеня", so the person and the award are read from opposite ends.
+     *
+     * @return array{award: string, awardee: string|null, all_posthumous: bool}|null
      */
-    private function parseHonoraryAwardText(string $awardText): ?string
+    private function splitReversedAwardSentence(string $awardText): ?array
     {
-        $text = Str::squish($awardText);
-
-        if (preg_match('/^почесн\p{L}*\s+зван\p{L}*/iu', $text) !== 1) {
+        $text = trim($awardText);
+        if (preg_match('/^(?:орден|медал|відзнак|почесн|звання|премі)/iu', $text) === 1) {
+            return null;
+        }
+        $pattern = '/^(?<person>.+?)(?:,\s*|\s+-\s+|,\s*-\s+)(?<award>(?:орден|медал|відзнак|почесн)\p{L}.*)$/ui';
+        if (preg_match($pattern, $text, $matches) !== 1) {
+            return null;
+        }
+        $award = trim($matches['award']);
+        $allPosthumous = false;
+        if (preg_match('/\s*\(посмертно\)\s*\.?$/u', $award, $marker) === 1) {
+            $award = rtrim(substr($award, 0, -strlen($marker[0])));
+            $allPosthumous = true;
+        }
+        if (! $this->looksLikeAwardPrefix($award)) {
             return null;
         }
 
-        $remainder = (string) preg_replace('/^почесн\p{L}*\s+зван\p{L}*/iu', '', $text);
-        $remainder = $this->stripHonoraryTitleQuotes($remainder);
-        $remainder = trim($remainder, " \t\n\r\0\x0B:;,.");
+        return [
+            'award' => $this->normalizeAwardName($award),
+            'awardee' => trim($matches['person']),
+            'all_posthumous' => $allPosthumous,
+        ];
+    }
 
+    /**
+     * Read an awarding paragraph that confers honorary titles, including an awardee
+     * the same sentence names after the quoted title.
+     *
+     * @return array{award: string, awardee: string|null, all_posthumous: bool}|null
+     */
+    private function parseHonoraryAwardParagraph(string $awardText): ?array
+    {
+        $text = Str::squish($awardText);
+        if (preg_match('/^почесн\p{L}*\s+зван\p{L}*\s*/iu', $text, $matches) !== 1) {
+            return null;
+        }
+        $remainder = trim(mb_substr($text, mb_strlen($matches[0])));
+        $remainder = ltrim($remainder, " \t\n\r\0\x0B:");
         if ($remainder === '') {
-            return '';
+            return [
+                'award' => self::HONORARY_TITLE_MARKER,
+                'awardee' => null,
+                'all_posthumous' => false,
+            ];
+        }
+        if (preg_match('/^Герой\s+України(?:\s+з\s+врученням\s+ордена\s+(?:Держави|«Золота Зірка»|Золота Зірка)(?:\s+[IVXІ]+)?)?\s*/ui', $remainder, $hero) === 1) {
+            $rest = trim(substr($remainder, strlen($hero[0])));
+
+            return [
+                'award' => self::HERO_OF_UKRAINE_AWARD,
+                'awardee' => $rest === '' ? null : $rest,
+                'all_posthumous' => false,
+            ];
+        }
+        if (preg_match('/^["«“„](?<title>[^"»“”„]+)["»“”„]\s*(?<rest>.*)$/u', $remainder, $quoted) === 1) {
+            $rest = trim($quoted['rest']);
+
+            return [
+                'award' => $this->awardNameNormalizer->honoraryTitle($this->normalizeHonoraryTitleName($quoted['title'])),
+                'awardee' => $rest === '' ? null : $rest,
+                'all_posthumous' => false,
+            ];
         }
 
-        return $this->normalizeHonoraryTitleName($remainder);
+        return [
+            'award' => $this->awardNameNormalizer->honoraryTitle($this->normalizeHonoraryTitleName($remainder)),
+            'awardee' => null,
+            'all_posthumous' => false,
+        ];
     }
 
     /**
@@ -1018,7 +1268,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function stripHonoraryTitleQuotes(string $text): string
     {
         $text = str_replace(['«', '»', '“', '”', '„', '‟'], '"', trim($text));
-        $text = (string) preg_replace('/^["\'‘’`]+|["\'‘’`]+$/u', '', $text);
+        $text = (string) preg_replace('/^["\'‘’`\s]+|["\'‘’`\s]+$/u', '', $text);
 
         return trim($text);
     }
@@ -1088,6 +1338,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         $fallbacks = [
             $this->splitInlineAwardeeByTokens($awardText),
             $this->splitInlineParenthesizedName($awardText),
+            $this->splitInlineAwardeeWithoutDash($awardText),
         ];
         foreach ($fallbacks as $fallback) {
             if ($fallback !== null) {
@@ -1139,6 +1390,20 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             if (! $this->looksLikeAwardPrefix($awardPart)) {
                 continue;
             }
+            $givenBefore = null;
+            if ($index >= 2) {
+                [$previousToken, $previousOffset] = $tokens[$index - 1];
+                if (preg_match('/^[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]{2,}$/u', $previousToken) === 1) {
+                    $beforeGiven = trim(substr($trimmed, 0, $previousOffset));
+                    if ($this->looksLikeAwardPrefix($beforeGiven)
+                        && (preg_match('/ступен(?:я|ів)\s*$/ui', $beforeGiven) === 1
+                            || preg_match('/[»"”]\s*$/u', $beforeGiven) === 1)
+                    ) {
+                        $givenBefore = $previousToken;
+                        $awardPart = $beforeGiven;
+                    }
+                }
+            }
             $suffix = trim(substr($trimmed, $offset));
             if (preg_match('/['.self::DASH_CLASS.']/u', $suffix) !== 1) {
                 continue;
@@ -1147,26 +1412,35 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             if ($split === null || $split['rank'] === '') {
                 continue;
             }
+            $rankBefore = '';
+            if (preg_match('/^(?<award>.+?\sступен(?:я|ів))\s+(?<rank>.+)$/ui', $awardPart, $parts) === 1) {
+                $awardPart = trim($parts['award']);
+                $rankBefore = trim($this->stripHonorific($parts['rank']));
+            }
             $name = trim($this->stripHonorific($split['full_name']));
+            if ($givenBefore !== null) {
+                $name = $givenBefore.' '.$name;
+            }
             if ($name === '' || ! $this->looksLikePersonName($name)) {
                 continue;
             }
+            $rank = trim((string) implode(', ', array_filter([
+                $rankBefore,
+                trim($this->stripHonorific($split['rank'])),
+            ])), ' ,');
             $marker = $split['is_posthumous'] !== '' ? ' (посмертно)' : '';
             $candidate = [
                 'award' => $awardPart,
-                'awardee' => $name.$marker.' - '.$split['rank'],
+                'awardee' => $name.$marker.' - '.$rank,
             ];
-
             $words = preg_split('/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
             if (count($words) < 2) {
                 continue;
             }
-
             $firstWord = $words[0];
             if (mb_strtoupper($firstWord) === $firstWord && preg_match('/[А-ЯІЇЄҐ]/u', $firstWord) === 1) {
                 return $candidate;
             }
-
             $fallback ??= $candidate;
         }
 
@@ -1183,15 +1457,20 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function splitInlineParenthesizedName(string $awardText): ?array
     {
         $leader = '(?:Предстоятел|предстоятел|Митрополит|митрополит|Католикос|католикос|Патріарх|патріарх|Архієпископ|архієпископ|Єпископ|єпископ)\p{L}*(?:-\p{L}+)*';
-        if (preg_match('/^(?<award>.+?)\s+(?<rank>'.$leader.'\s+.*?)\s+(?<full_name>[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`-]+(?:\s+[IVXІ]+)?\s*\([^)]+\))\s*\.?$/u', trim($awardText), $matches) !== 1) {
+        if (preg_match('/^(?<award>.+?)\s+(?<rank>'.$leader.'\s+.*?)\s+(?<full_name>[А-ЯІЇЄҐ][\p{L}’\'ʼ`-]+(?:\s+[IVXІ]+)?\s*\([^)]+\))\s*\.?$/u', trim($awardText), $matches) !== 1) {
             return null;
         }
+        $beforeName = trim($matches['award'].' '.$matches['rank']);
         $award = trim($matches['award']);
+        $rank = trim($matches['rank']);
+        if (preg_match('/^(?<award>.+?\sступен(?:я|ів))\s+(?<rank>.+)$/ui', $beforeName, $parts) === 1) {
+            $award = trim($parts['award']);
+            $rank = trim($parts['rank']);
+        }
         if (! $this->looksLikeAwardPrefix($award)) {
             return null;
         }
         $fullName = trim($this->stripHonorific($matches['full_name']));
-        $rank = trim($matches['rank']);
         if ($fullName === '' || $rank === '') {
             return null;
         }
@@ -1203,6 +1482,104 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     }
 
     /**
+     * Split a sentence that names the rank before its single awardee without a dash.
+     *
+     * The old decrees write some single-awardee clauses as one sentence, as in
+     * "Нагородити орденом ... І ступеня альпініста ТЕРЗИУЛА Владислава Олександровича
+     * (посмертно)", where the rank precedes the name and no dash separates them.
+     *
+     * @return array{award: string, awardee: string}|null
+     */
+    private function splitInlineAwardeeWithoutDash(string $awardText): ?array
+    {
+        $text = trim((string) preg_replace('/\.$/u', '', trim($awardText)));
+        $isPosthumous = preg_match('/\s*\(посмертно\)/u', $text) === 1;
+        $text = trim((string) preg_replace('/\s*\(посмертно\)/u', ' ', $text));
+        $before = '';
+        $fullName = '';
+        // The surname first, as in "ТЕРЗИУЛА Владислава Олександровича".
+        if (preg_match('/^(?<before>.+?)\s+(?<surname>[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`-]{2,})\s+(?<given>[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]+)(?:\s+(?<patronymic>[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]+))?(?<tail>.*)$/u', $text, $matches) === 1) {
+            $before = trim($matches['before']);
+            $tail = trim($matches['tail']);
+            $alternative = '';
+            if (str_starts_with($tail, '(') && preg_match('/^\([^)]*\)/u', $tail, $alt) === 1) {
+                $alternative = $alt[0];
+                $tail = trim(ltrim(substr($tail, strlen($alt[0])), ', '));
+            }
+            $rankAfter = trim(ltrim($tail, ', '));
+            if ($rankAfter !== '' && ! str_contains($rankAfter, ' ') && preg_match('/^\p{Lu}/u', $rankAfter) === 1) {
+                return null;
+            }
+            $patronymic = $matches['patronymic'];
+            $fullName = trim($matches['surname'].' '.$matches['given'].(
+                $patronymic !== '' ? ' '.$patronymic : ''
+            ).($alternative !== '' ? ' '.$alternative : ''));
+        } elseif (preg_match('/^(?<before>.+?)\s+(?<given>[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]+)\s+(?<surname>[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`-]{2,})(?<tail>.*)$/u', $text, $matches) === 1) {
+            // The given name first, as in "Маркіяна ПРИПХАНА, громадського діяча".
+            $before = trim($matches['before']);
+            $tail = trim($matches['tail']);
+            $alternative = '';
+            if (str_starts_with($tail, '(') && preg_match('/^\([^)]*\)/u', $tail, $alt) === 1) {
+                $alternative = $alt[0];
+                $tail = trim(ltrim(substr($tail, strlen($alt[0])), ', '));
+            }
+            $rankAfter = trim(ltrim($tail, ', -'));
+            $fullName = trim($matches['given'].' '.$matches['surname'].($alternative !== '' ? ' '.$alternative : ''));
+        } else {
+            // The name in capitals at the end, as in "члена Парламенту ... КІМ ЯНГ ДЖИНА".
+            $words = preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $nameWords = [];
+            while ($words !== [] && count($nameWords) < 4) {
+                $last = end($words);
+                if (preg_match('/^[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`-]{1,}$/u', (string) $last) !== 1) {
+                    break;
+                }
+                array_unshift($nameWords, (string) array_pop($words));
+            }
+            if ($nameWords === [] || $words === []) {
+                return null;
+            }
+            $before = trim(implode(' ', $words));
+            $fullName = implode(' ', $nameWords);
+            $rankAfter = '';
+        }
+        if (! $this->looksLikeAwardPrefix($before)) {
+            return null;
+        }
+        [$award, $rankBefore] = $this->splitAwardAndRankBefore($before);
+        if (! $this->looksLikeAwardPrefix($award)) {
+            return null;
+        }
+        if ($fullName === '' || ! $this->looksLikePersonName($fullName)) {
+            return null;
+        }
+        $rank = trim((string) implode(', ', array_filter([$rankBefore, $rankAfter])), ' ,');
+        $marker = $isPosthumous ? ' (посмертно)' : '';
+
+        return [
+            'award' => $award,
+            'awardee' => $rank === '' ? $fullName.$marker : $fullName.$marker.' - '.$rank,
+        ];
+    }
+
+    /**
+     * Split the award and the rank that precedes the awardee in one sentence.
+     *
+     * @return array{0: string, 1: string} the award name and the rank before the awardee
+     */
+    private function splitAwardAndRankBefore(string $before): array
+    {
+        if (preg_match('/^(?<award>.+?\sступен(?:я|ів))\s+(?<rank>.+)$/ui', $before, $parts) === 1) {
+            return [trim($parts['award']), trim($parts['rank'])];
+        }
+        if (preg_match('/^(?<award>.+?[»"”])\s+(?<rank>\p{Ll}.*)$/u', $before, $parts) === 1) {
+            return [trim($parts['award']), trim($parts['rank'])];
+        }
+
+        return [$before, ''];
+    }
+
+    /**
      * Normalise the spelling of an awardee name before it is stored.
      */
     private function normalizePersonName(string $name): string
@@ -1210,6 +1587,12 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         $name = $this->normalizeLookalikes($name);
         $name = (string) preg_replace('/\s*[–—−]\s*/u', '-', $name);
         $name = Str::convertCase(Str::squish($name), MB_CASE_TITLE);
+        $name = (string) preg_replace("/['’ʼ`]+$/u", '', trim($name));
+        $name = (string) preg_replace_callback(
+            '/(?<=\.)[а-яіїєґ]/u',
+            fn (array $match): string => mb_strtoupper($match[0]),
+            $name,
+        );
         $name = (string) preg_replace('/(?<=\p{L})\s+І\s+(?=[А-ЯІЇЄҐ])/u', ' і ', $name);
 
         return (string) preg_replace_callback(
@@ -1265,7 +1648,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             if ($clean === '') {
                 return false;
             }
-            if (preg_match('/^(?:[IVXІ]+|[А-ЯІЇЄҐ][\p{L}’\'ʼ`´-]*)$/u', $clean) === 1) {
+            if (preg_match('/^(?:[IVXІ]+|[А-ЯІЇЄҐ]\.(?:[А-ЯІЇЄҐ][\p{L}’\'ʼ`´-]*)?|[А-ЯІЇЄҐ][\p{L}’\'ʼ`´-]*)$/u', $clean) === 1) {
                 continue;
             }
             if (in_array(mb_strtolower($clean), $particles, true)) {
@@ -1322,19 +1705,60 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
         $withoutTrailingMarker = (string) preg_replace(self::TRAILING_POSTHUMOUS_PATTERN, '', $text);
         $isPosthumous = $withoutTrailingMarker !== $text;
         $text = Str::squish($withoutTrailingMarker);
-
         $split = $this->splitAwardee($text);
-
         if ($split === null) {
-            return null;
+            $nameOnly = trim((string) preg_replace('/\s*\(посмертно\)\s*\.?$/u', '', $text));
+            if (preg_match('/^[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'ʼ`-]{2,}\s+[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]+(?:\s+[А-ЯІЇЄҐ][а-яіїєґ’\'ʼ`-]+)?\.?$/u', $nameOnly) !== 1) {
+                return null;
+            }
+
+            return [
+                'full_name' => $this->normalizePersonName($nameOnly),
+                'rank' => '',
+                'award' => $award,
+                'is_posthumous' => $isPosthumous,
+            ];
+        }
+        $rank = $split['rank'];
+        $rankPosthumous = false;
+        // Some old decrees write the marker inside the rank, as in "Набат" (посмертно), м.Київ,
+        // so it is taken out of the rank and still marks the award as posthumous.
+        if (preg_match('/\(посмертно\)/u', $rank) === 1) {
+            $rankPosthumous = true;
+            $rank = (string) preg_replace('/\s*\(посмертно\)\s*/u', ' ', $rank);
         }
 
         return [
             'full_name' => $this->normalizePersonName($split['full_name']),
-            'rank' => Str::squish(rtrim($split['rank'], ' .')),
+            'rank' => $this->fixBrokenHyphenation(Str::squish(rtrim($rank, ' .'))),
             'award' => $award,
-            'is_posthumous' => $isPosthumous || $split['is_posthumous'] !== '',
+            'is_posthumous' => $isPosthumous || $rankPosthumous || $split['is_posthumous'] !== '',
         ];
+    }
+
+    /**
+     * Restore the words the old decrees split with a hyphen across a line wrap.
+     *
+     * The old decrees often keep the hyphen of a line wrap inside the text, as in
+     * "акціонер-ного" or "сільськогосподар-ського", and sometimes leave a space
+     * behind it, as in "музично- драматичного". The surname-like compounds keep their
+     * hyphen, so only the breaks before a word ending and the known mistyped compounds
+     * are joined.
+     */
+    private function fixBrokenHyphenation(string $text): string
+    {
+        $text = (string) preg_replace('/(?<=\p{L})[-\x{2010}\x{2011}]\s+(?=\p{Ll})/u', '-', $text);
+        $text = (string) preg_replace(
+            '/(?<=\p{L})[-\x{2010}\x{2011}]\s*(?=(?:ськ|цьк|зьк|ного|ному|них|ної|ній|ними|чого|чому|чих|чим|ться|ння|ованого|ованої|ований)\p{L}*)/u',
+            '',
+            $text,
+        );
+
+        return str_replace(
+            ['сільсько-господар', 'Сільсько-господар', 'красно-перекоп', 'Красно-перекоп'],
+            ['сільськогосподар', 'Сільськогосподар', 'красноперекоп', 'Красноперекоп'],
+            $text,
+        );
     }
 
     /**
@@ -1490,7 +1914,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     }
 
     /**
-     * Read the laureates of a block that lists кілька з них.
+     * Read the laureates of a block that lists several of them.
      *
      * A decree writes a whole collective in one block and names the rank of its laureates
      * either after their names, as in `ГАУК Тетяні Андріївні, ГРОЗОВСЬКІЙ Олені
@@ -1593,7 +2017,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
                     $awardees[] = $this->makePrizeAwardee(
                         $pendingName['full_name'],
                         $rank,
-                        $isPosthumous || $pendingName['is_posthumous'] || $afterNamePosthumous,
+                        $isPosthumous || $pendingName['is_posthumous'],
                     );
                 }
                 $pendingNames = [];

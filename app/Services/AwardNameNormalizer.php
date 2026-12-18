@@ -108,7 +108,7 @@ final class AwardNameNormalizer
         $name = $this->repairTitle($name);
         $name = self::AWARD_ALIASES[$this->aliasKey($name)] ?? $name;
 
-        return trim(Str::squish($name), " \t\n\r\0\x0B:;,.");
+        return trim(Str::squish($name), " \t\n\r\0\x0B:;,.<>");
     }
 
     /**
@@ -261,6 +261,12 @@ final class AwardNameNormalizer
         $name = (string) preg_replace(
             '/^орден\s+(?!князя\s)Ярослава Мудрого(?!\p{L})/u',
             'орден князя Ярослава Мудрого',
+            $name,
+        );
+        // The old decrees add the title "князя" to the order of Danylo Halytskyi.
+        $name = (string) preg_replace(
+            '/^орден\s+князя\s+Данила Галицького(?!\p{L})/u',
+            'орден Данила Галицького',
             $name,
         );
 
