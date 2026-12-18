@@ -99,7 +99,7 @@ class AwardeeResource extends Resource
         // docblock is narrower than that runtime behaviour, hence the local suppression.
         // @phpstan-ignore return.type (list shape is intentional: only the award name is shown)
         return [
-            $record->award->name,
+            $record->award->name.($record->is_posthumous ? ' '.__('(posthumous)') : ''),
         ];
     }
 
