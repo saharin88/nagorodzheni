@@ -4,7 +4,6 @@ use Illuminate\Support\Str;
 use Pdo\Mysql;
 
 return [
-
     /*
     |--------------------------------------------------------------------------
     | Default Database Connection Name
@@ -31,7 +30,6 @@ return [
     */
 
     'connections' => [
-
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),
@@ -42,6 +40,14 @@ return [
             'journal_mode' => env('DB_JOURNAL_MODE'),
             'synchronous' => env('DB_SYNCHRONOUS'),
             'transaction_mode' => 'DEFERRED',
+            // SQLite URI filenames ("file:/path?mode=ro") are rejected by PHP's
+            // open_basedir check, which sees the whole URI as a path, so shared
+            // hosting cannot open a read-only database that way. PRAGMA
+            // query_only = ON enforces the same at the SQL level on a normal
+            // path, and the read-only mode is switched by DB_QUERY_ONLY.
+            'pragmas' => [
+                'query_only' => env('DB_QUERY_ONLY', false) ? 'ON' : 'OFF',
+            ],
         ],
 
         'mysql' => [
@@ -113,7 +119,6 @@ return [
             // 'encrypt' => env('DB_ENCRYPT', 'yes'),
             // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
         ],
-
     ],
 
     /*
@@ -144,7 +149,6 @@ return [
     */
 
     'redis' => [
-
         'client' => env('REDIS_CLIENT', 'phpredis'),
 
         'options' => [
@@ -178,7 +182,5 @@ return [
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
-
     ],
-
 ];
