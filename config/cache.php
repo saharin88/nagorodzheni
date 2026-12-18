@@ -1,9 +1,10 @@
 <?php
 
+use App\Models\Award;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 return [
-
     /*
     |--------------------------------------------------------------------------
     | Default Cache Store
@@ -129,8 +130,18 @@ return [
     | storage. By default, no PHP classes will be unserialized from your
     | cache to prevent gadget chain attacks if your APP_KEY is leaked.
     |
+    | The awards collection cached by AwardeeSearch::matchingAwards() holds
+    | Eloquent models, so the collection and the Award model have to be
+    | allowed here: without them a persistent cache store (file, database,
+    | redis) returns __PHP_Incomplete_Class on the second read. Only these
+    | two classes are whitelisted, which keeps the gadget chain protection
+    | intact for everything else.
+    |
     */
 
-    'serializable_classes' => false,
+    'serializable_classes' => [
+        Collection::class,
+        Award::class,
+    ],
 
 ];

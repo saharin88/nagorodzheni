@@ -44,3 +44,4 @@ CLAUDE.md
 GEMINI.md
 boost.json
 opencode.json
+.env.production.example
