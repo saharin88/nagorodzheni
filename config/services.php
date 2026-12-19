@@ -49,4 +49,8 @@ return [
     'rada' => [
         'documents_url' => env('RADA_DOCUMENTS_URL', 'https://zakon.rada.gov.ua/laws/show'),
     ],
+
+    'google_analytics' => [
+        'id' => env('GOOGLE_ANALYTICS_ID'),
+    ],
 ];
