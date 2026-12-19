@@ -2,6 +2,7 @@
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/components/**/*';
 
 
 .hide-field-error .fi-fo-field-wrp-error-message {
@@ -27,4 +28,3 @@
 .right-aligned-section .fi-section-header-content {
     flex: initial;
 }
-

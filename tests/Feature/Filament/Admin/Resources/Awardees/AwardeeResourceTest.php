@@ -1,14 +1,19 @@
 <?php
 
+use App\Ai\Agents\ArticleAbstractWriter;
+use App\Ai\Agents\ArticleIdentityClassifier;
 use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Filament\Admin\Resources\Awardees\Pages\CreateAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\EditAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\ListAwardees;
+use App\Filament\Admin\Resources\Profiles\ProfileResource;
+use App\Jobs\CreateProfilesFromWikipediaJob;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
+use App\Models\Profile;
 use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
@@ -46,6 +51,12 @@ it('offers the nominative names filling action', function () {
     livewire(ListAwardees::class)
         ->assertActionExists(TestAction::make('fillNominativeNames')->table()->bulk())
         ->assertActionHasLabel(TestAction::make('fillNominativeNames')->table()->bulk(), __('Fill nominative names'));
+});
+
+it('offers the profile creation bulk action', function () {
+    livewire(ListAwardees::class)
+        ->assertActionExists(TestAction::make('createProfilesFromWikipedia')->table()->bulk())
+        ->assertActionHasLabel(TestAction::make('createProfilesFromWikipedia')->table()->bulk(), __('Create profiles from Wikipedia'));
 });
 
 it('lists awards with their decree numbers in the table', function () {
@@ -319,6 +330,93 @@ it('queues the nominative names filling for the selected awardees', function () 
     });
 });
 
+it('queues the profile creation for the selected awardees', function () {
+    Queue::fake([CreateProfilesFromWikipediaJob::class]);
+
+    $firstAwardee = Awardee::factory()->create();
+    $secondAwardee = Awardee::factory()->create();
+
+    livewire(ListAwardees::class)
+        ->selectTableRecords([$firstAwardee, $secondAwardee])
+        ->callAction(TestAction::make('createProfilesFromWikipedia')->table()->bulk())
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title(__('Process started'))
+                ->body(__('Profiles are being created in the background. You will receive a notification with the results.')),
+        );
+
+    Queue::assertPushed(CreateProfilesFromWikipediaJob::class, function (CreateProfilesFromWikipediaJob $job) use ($firstAwardee, $secondAwardee): bool {
+        $dispatchedAwardeeIds = $job->awardeeIds;
+        $selectedAwardeeIds = [$firstAwardee->getKey(), $secondAwardee->getKey()];
+
+        sort($dispatchedAwardeeIds);
+        sort($selectedAwardeeIds);
+
+        return $dispatchedAwardeeIds === $selectedAwardeeIds
+            && $job->userId === auth()->id();
+    });
+});
+
+it('creates a profile from Wikipedia with the table row action', function () {
+    fakeWikipediaArticle(
+        'Шевченко Тарас Григорович',
+        'Шевченко Тарас Григорович — український поет.',
+        'https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg',
+    );
+    ArticleAbstractWriter::fake([['abstract' => 'Тарас Шевченко — український поет.']]);
+    ArticleIdentityClassifier::fake([['matches' => true, 'reason' => 'Збігається ПІБ.']]);
+
+    $awardee = Awardee::factory()->create([
+        'full_name' => 'Шевченка Тараса Григоровича',
+        'full_name_nominative' => 'Шевченко Тарас Григорович',
+    ]);
+
+    livewire(ListAwardees::class)
+        ->callAction(TestAction::make('createProfileFromWikipedia')->table($awardee), data: [
+            'wiki_title' => 'Шевченко Тарас Григорович',
+        ])
+        ->assertHasNoFormErrors()
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title(__('Profile created'))
+                ->body(__('The profile ":title" was created and linked to the awardee.', ['title' => 'Шевченко Тарас Григорович'])),
+        );
+
+    $profile = Profile::query()->sole();
+
+    expect($profile->title)->toBe('Шевченко Тарас Григорович')
+        ->and($profile->bio)->toBe('Тарас Шевченко — український поет.')
+        ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg')
+        ->and($profile->wikipedia_url)->toBe('https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович'))
+        ->and($awardee->fresh()->profile?->is($profile))->toBeTrue();
+});
+
+it('rejects a Wikipedia article that describes another person in the table row action', function () {
+    fakeWikipediaArticle('Іваненко Іван Іванович', 'Іваненко Іван Іванович — український футболіст.');
+    ArticleAbstractWriter::fake([['abstract' => 'Іван Іваненко — український футболіст.']]);
+    ArticleIdentityClassifier::fake([['matches' => false, 'reason' => 'Інша сфера діяльності.']]);
+
+    $awardee = Awardee::factory()->create([
+        'full_name' => 'Іваненко Іван Іванович',
+        'full_name_nominative' => 'Іваненко Іван Іванович',
+    ]);
+
+    livewire(ListAwardees::class)
+        ->callAction(TestAction::make('createProfileFromWikipedia')->table($awardee), data: [
+            'wiki_title' => 'Іваненко Іван Іванович',
+        ])
+        ->assertNotified(
+            Notification::make()
+                ->danger()
+                ->title(__('The article does not describe this awardee'))
+                ->body('Інша сфера діяльності.'),
+        );
+
+    expect(Profile::query()->count())->toBe(0)
+        ->and($awardee->fresh()->profile)->toBeNull();
+});
 it('deletes an awardee from the table', function () {
     $awardee = Awardee::factory()->create();
 
@@ -443,4 +541,150 @@ it('sorts the awardees by the decree date with the number in the same direction'
         ->assertCanSeeTableRecords([$higherNumberAwardee, $lowerNumberAwardee, $olderAwardee], inOrder: true)
         ->sortTable('decree.date', 'asc')
         ->assertCanSeeTableRecords([$olderAwardee, $lowerNumberAwardee, $higherNumberAwardee], inOrder: true);
+});
+
+it('filters the awardees without a profile', function () {
+    $profile = Profile::factory()->create();
+
+    $withProfile = Awardee::factory()->create();
+    $withoutProfile = Awardee::factory()->create();
+    $withProfile->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    livewire(ListAwardees::class)
+        ->filterTable('without_profile')
+        ->assertCanSeeTableRecords([$withoutProfile])
+        ->assertCanNotSeeTableRecords([$withProfile]);
+});
+
+it('shows the profile title in the table and links it to the profile page', function () {
+    $profile = Profile::factory()->create(['title' => 'Шевченко Тарас Григорович']);
+    $awardee = Awardee::factory()->create();
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    livewire(ListAwardees::class)
+        ->assertTableColumnStateSet('profile.title', 'Шевченко Тарас Григорович', $awardee)
+        ->assertSee(ProfileResource::getUrl('edit', ['record' => $profile]));
+});
+
+it('prefills the linked profile on the edit form', function () {
+    $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create(['title' => 'Шевченко Тарас Григорович']);
+    $awardee->profileLink()->create([
+        'profile_id' => $profile->getKey(),
+    ]);
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->assertSchemaStateSet([
+            'profile_id' => $profile->getKey(),
+        ]);
+});
+it('links the selected profile to the awardee', function () {
+    $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create(['title' => 'Шевченко Тарас Григорович']);
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->fillForm([
+            'profile_id' => $profile->getKey(),
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+    $this->assertDatabaseHas('awardee_profile', [
+        'awardee_id' => $awardee->getKey(),
+        'profile_id' => $profile->getKey(),
+    ]);
+});
+it('replaces the linked profile when another one is chosen', function () {
+    $awardee = Awardee::factory()->create();
+    $oldProfile = Profile::factory()->create();
+    $newProfile = Profile::factory()->create(['title' => 'Шевченко Тарас Григорович']);
+    $awardee->profileLink()->create([
+        'profile_id' => $oldProfile->getKey(),
+    ]);
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->fillForm([
+            'profile_id' => $newProfile->getKey(),
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+    $this->assertDatabaseHas('awardee_profile', [
+        'awardee_id' => $awardee->getKey(),
+        'profile_id' => $newProfile->getKey(),
+    ]);
+    $this->assertDatabaseMissing('awardee_profile', [
+        'awardee_id' => $awardee->getKey(),
+        'profile_id' => $oldProfile->getKey(),
+    ]);
+    expect($awardee->profileLink()->count())->toBe(1);
+});
+it('unlinks the profile when the selection is cleared', function () {
+    $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create();
+    $awardee->profileLink()->create([
+        'profile_id' => $profile->getKey(),
+    ]);
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->fillForm([
+            'profile_id' => null,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+    $this->assertDatabaseMissing('awardee_profile', [
+        'awardee_id' => $awardee->getKey(),
+    ]);
+});
+it('offers the profile creation from Wikipedia on the awardee page', function () {
+    $awardee = Awardee::factory()->create();
+
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->assertActionExists(TestAction::make('createProfileFromWikipedia'))
+        ->assertActionHasLabel(TestAction::make('createProfileFromWikipedia'), __('Create profile from Wikipedia'));
+});
+
+it('hides the profile creation action on the awardee page when the profile exists', function () {
+    $profile = Profile::factory()->create();
+    $awardee = Awardee::factory()->create();
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->assertActionHidden(TestAction::make('createProfileFromWikipedia'));
+});
+
+it('creates a profile from Wikipedia with the awardee page action', function () {
+    fakeWikipediaArticle(
+        'Шевченко Тарас Григорович',
+        'Шевченко Тарас Григорович — український поет.',
+        'https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg',
+    );
+    ArticleAbstractWriter::fake([['abstract' => 'Тарас Шевченко — український поет.']]);
+    ArticleIdentityClassifier::fake([['matches' => true, 'reason' => 'Збігається ПІБ.']]);
+
+    $awardee = Awardee::factory()->create([
+        'full_name' => 'Шевченка Тараса Григоровича',
+        'full_name_nominative' => 'Шевченко Тарас Григорович',
+    ]);
+
+    $component = livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->callAction(TestAction::make('createProfileFromWikipedia'), data: [
+            'wiki_title' => 'Шевченко Тарас Григорович',
+        ])
+        ->assertHasNoFormErrors()
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title(__('Profile created'))
+                ->body(__('The profile ":title" was created and linked to the awardee.', ['title' => 'Шевченко Тарас Григорович'])),
+        );
+
+    $profile = Profile::query()->sole();
+
+    expect($profile->title)->toBe('Шевченко Тарас Григорович')
+        ->and($profile->bio)->toBe('Тарас Шевченко — український поет.')
+        ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg')
+        ->and($profile->wikipedia_url)->toBe('https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович'))
+        ->and($awardee->fresh()->profile?->is($profile))->toBeTrue();
+
+    $component->assertSchemaStateSet(['profile_id' => $profile->getKey()]);
+
+    // The form still holds the linked profile, so saving the page keeps the link.
+    $component->call('save')->assertHasNoFormErrors();
+
+    expect($awardee->fresh()->profile?->is($profile))->toBeTrue();
 });

@@ -6,7 +6,6 @@ use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
 
 return [
-
     /*
     |--------------------------------------------------------------------------
     | Default Log Channel
@@ -51,7 +50,6 @@ return [
     */
 
     'channels' => [
-
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),
@@ -135,6 +133,17 @@ return [
             'path' => storage_path('logs/laravel.log'),
         ],
 
+        /*
+         * The decisions of the profile generation: which Wikipedia article was
+         * loaded, whether its text was truncated, how the identity check went and
+         * what was stored, so a missing profile can be traced back to the answers.
+         */
+        'profiles' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/profiles.log'),
+            'level' => env('PROFILES_LOG_LEVEL', 'debug'),
+            'max_files' => env('PROFILES_LOG_DAYS', 14),
+            'replace_placeholders' => true,
+        ],
     ],
-
 ];

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Carbon;
 
 /**
@@ -29,7 +30,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Decree $decree
  * @property-read Award $award
- * @property-read WikipediaProfile|null $wikipediaProfile
+ * @property-read Profile|null $profile
+ * @property-read AwardeeProfile|null $profileLink
  */
 #[Fillable(['decree_id', 'award_id', 'full_name', 'full_name_nominative', 'rank', 'is_posthumous'])]
 #[ObservedBy(AwardeeObserver::class)]
@@ -63,13 +65,34 @@ class Awardee extends Model
     }
 
     /**
-     * The cached lead and image of the person's Wikipedia article.
+     * The biographical profile of the person.
      *
-     * @return HasOne<WikipediaProfile, $this>
+     * One award record references at most one profile. The profile describes a
+     * person, who may be awarded several times, so it is shared through the
+     * awardee_profile pivot: every record of the person points at the same profile.
+     *
+     * @return HasOneThrough<Profile, AwardeeProfile, $this>
      */
-    public function wikipediaProfile(): HasOne
+    public function profile(): HasOneThrough
     {
-        return $this->hasOne(WikipediaProfile::class);
+        return $this->hasOneThrough(
+            Profile::class,
+            AwardeeProfile::class,
+            'awardee_id',
+            'id',
+            'id',
+            'profile_id',
+        );
+    }
+
+    /**
+     * The single pivot link of the record, used to write the profile reference.
+     *
+     * @return HasOne<AwardeeProfile, $this>
+     */
+    public function profileLink(): HasOne
+    {
+        return $this->hasOne(AwardeeProfile::class, 'awardee_id');
     }
 
     /**

@@ -2,13 +2,18 @@
 
 namespace App\Filament\Admin\Resources\Awardees\Tables;
 
+use App\Filament\Admin\Resources\Awardees\Actions\CreateProfileFromWikipediaAction;
 use App\Filament\Admin\Resources\Decrees\DecreeResource;
+use App\Filament\Admin\Resources\Profiles\ProfileResource;
 use App\Filament\AwardTypeFilter;
 use App\Filament\Concerns\SortsAwardeesByDecreeDate;
+use App\Jobs\CreateProfilesFromWikipediaJob;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
+use App\Models\Profile;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -31,6 +36,8 @@ use Illuminate\Support\Str;
 class AwardeesTable
 {
     use SortsAwardeesByDecreeDate;
+
+    private const int PROFILE_CHUNK_SIZE = 10;
 
     public static function configure(Table $table): Table
     {
@@ -84,6 +91,14 @@ class AwardeesTable
                     ->sortable(query: self::decreeDateSortQuery())
                     ->date()
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('profile.title')
+                    ->label(__('Profile'))
+                    ->placeholder('—')
+                    ->url(fn (Awardee $record): ?string => $record->profile instanceof Profile
+                        ? ProfileResource::getUrl('edit', ['record' => $record->profile])
+                        : null)
+                    ->color('primary')
+                    ->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('rank')
@@ -167,16 +182,66 @@ class AwardeesTable
                     ->label(__('Full name equals nominative'))
                     ->toggle()
                     ->query(fn (Builder $query): Builder => $query->whereColumn('full_name', 'full_name_nominative')),
+                Filter::make('without_profile')
+                    ->label(__('Without profile'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereDoesntHave('profileLink')),
             ])
             ->filtersFormColumns(2)
             ->recordActions([
                 ActionGroup::make([
+                    CreateProfileFromWikipediaAction::make(),
+                    Action::make('editProfile')
+                        ->label(__('Edit profile'))
+                        ->icon(Heroicon::OutlinedBookOpen)
+                        ->url(fn (Awardee $record): ?string => $record->profile instanceof Profile
+                            ? ProfileResource::getUrl('edit', ['record' => $record->profile])
+                            : null)
+                        ->visible(fn (Awardee $record): bool => $record->profile !== null),
                     EditAction::make(),
                     DeleteAction::make(),
                 ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('createProfilesFromWikipedia')
+                        ->label(__('Create profiles from Wikipedia'))
+                        ->icon(Heroicon::OutlinedSparkles)
+                        ->requiresConfirmation()
+                        ->modalHeading(__('Create profiles from Wikipedia'))
+                        ->modalDescription(__('Profiles are generated from the Wikipedia articles found by the awardee full name in the nominative case. The process runs in the background and the results are sent as a notification.'))
+                        ->modalSubmitActionLabel(__('Create'))
+                        ->deselectRecordsAfterCompletion()
+                        ->fetchSelectedRecords(false)
+                        ->action(function (Collection $records): void {
+                            $awardeeIds = $records
+                                ->map(function (mixed $record): int {
+                                    return $record instanceof Awardee
+                                        ? (int) $record->getKey()
+                                        : (int) $record;
+                                })
+                                ->filter(fn (int $id): bool => $id > 0)
+                                ->values();
+
+                            if ($awardeeIds->isEmpty()) {
+                                return;
+                            }
+
+                            $userId = auth()->id();
+                            $userId = is_numeric($userId) ? (int) $userId : null;
+
+                            $awardeeIds
+                                ->chunk(self::PROFILE_CHUNK_SIZE)
+                                ->each(function (Collection $chunk) use ($userId): void {
+                                    CreateProfilesFromWikipediaJob::dispatch($chunk->all(), $userId);
+                                });
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('Process started'))
+                                ->body(__('Profiles are being created in the background. You will receive a notification with the results.'))
+                                ->send();
+                        }),
                     BulkAction::make('fillNominativeNames')
                         ->label(__('Fill nominative names'))
                         ->icon(Heroicon::OutlinedLanguage)

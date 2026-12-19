@@ -10,6 +10,7 @@ use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
+use App\Models\Profile;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Tables\Filters\SelectFilter;
@@ -397,10 +398,154 @@ it('does not resolve an awardee by the sequential identifier', function () {
     $this->get('/'.AwardeeResource::getSlug()."/{$awardee->getKey()}")->assertNotFound();
 });
 
-it('hides the wikipedia biography block when no cached lead is available', function () {
+it('shows the profile block with the biography and the photo', function () {
+    $awardee = Awardee::factory()->create([
+        'full_name' => 'Шевченко Тарас Григорович',
+        'full_name_nominative' => 'Шевченко Тарас Григорович',
+    ]);
+    $profile = Profile::factory()->create([
+        'title' => 'Шевченко Тарас Григорович',
+        'bio' => 'Тарас Шевченко — український поет і художник.',
+        'photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
+        'wikipedia_url' => 'https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович'),
+    ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertSee('Тарас Шевченко — український поет і художник.')
+        ->assertSee('upload.wikimedia.org/wikipedia/commons/example.jpg')
+        ->assertSee('Читати повну статтю у Вікіпедії')
+        ->assertSee('href="https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович').'"', escape: false);
+});
+
+it('hides the wikipedia article link when the profile has no source url', function () {
     $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create([
+        'bio' => 'Біографія без джерела.',
+        'wikipedia_url' => null,
+    ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
 
     $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
         ->assertOk()
-        ->assertDontSee('Біографія з Вікіпедії');
+        ->assertSee('Біографія без джерела.')
+        ->assertDontSee('Читати повну статтю у Вікіпедії');
+});
+it('renders the biography paragraphs without extra blank lines between them', function () {
+    $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create([
+        'bio' => "Перший абзац біографії.\n\nДругий абзац біографії.",
+    ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    $response = $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertSee('<p>Перший абзац біографії.</p>', escape: false)
+        ->assertSee('<p>Другий абзац біографії.</p>', escape: false);
+
+    expect($response->getContent())
+        ->not->toContain('<br')
+        ->not->toContain("Перший абзац біографії.\n<br");
+});
+it('floats the profile photo so the biography wraps around it', function () {
+    $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create([
+        'bio' => 'Тарас Шевченко — український поет і художник.',
+        'photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
+    ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    $response = $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertSee('float-left', escape: false);
+
+    // The photo must precede the text in the markup: a float only wraps the
+    // content that follows it in the document.
+    $content = $response->getContent();
+    $photoPosition = strpos($content, 'upload.wikimedia.org/wikipedia/commons/example.jpg');
+    $bioPosition = strpos($content, 'Тарас Шевченко — український поет і художник.');
+
+    expect($photoPosition)->not->toBeFalse()
+        ->and($bioPosition)->not->toBeFalse()
+        ->and($photoPosition)->toBeLessThan($bioPosition);
+});
+it('uses the full width of the profile block when the profile has no photo', function () {
+    $awardee = Awardee::factory()->create([
+        'full_name' => 'Абдураманов Алім Ісламович',
+        'full_name_nominative' => 'Абдураманов Алім Ісламович',
+    ]);
+    $profile = Profile::factory()->create([
+        'title' => 'Абдураманов Алім Ісламович',
+        'bio' => 'Алім Ісламович Абдураманов — молодший сержант Збройних сил України. Герой України (2026).',
+        'photo' => null,
+    ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertSee('Алім Ісламович Абдураманов — молодший сержант Збройних сил України. Герой України (2026).')
+        ->assertDontSee('float-left', escape: false);
+});
+it('shows the shared profile on every award record of the same person', function () {
+    $heroAward = Award::factory()->create(['name' => 'звання Герой України']);
+    $orderAward = Award::factory()->create(['name' => 'орден Богдана Хмельницького ІІІ ступеня']);
+    $heroRecord = Awardee::factory()->for($heroAward, 'award')->create([
+        'full_name' => 'Білецькому Андрію Євгенійовичу',
+        'full_name_nominative' => 'Білецький Андрій Євгенійович',
+    ]);
+    $orderRecord = Awardee::factory()->for($orderAward, 'award')->create([
+        'full_name' => 'Білецькому Андрію Євгенійовичу',
+        'full_name_nominative' => 'Білецький Андрій Євгенійович',
+    ]);
+    $profile = Profile::factory()->create([
+        'title' => 'Білецький Андрій Євгенійович',
+        'bio' => 'Андрій Євгенійович Білецький — український військовий, Герой України.',
+    ]);
+    $heroRecord->profileLink()->updateOrCreate([], ['profile_id' => $profile->getKey()]);
+    $orderRecord->profileLink()->updateOrCreate([], ['profile_id' => $profile->getKey()]);
+    foreach ([$heroRecord, $orderRecord] as $record) {
+        $this->get(AwardeeResource::getUrl('view', ['record' => $record]))
+            ->assertOk()
+            ->assertSee('Андрій Євгенійович Білецький — український військовий, Герой України.');
+    }
+});
+it('hides the profile block when the awardee has no profile', function () {
+    $awardee = Awardee::factory()->create();
+    $otherAwardee = Awardee::factory()->create();
+    $otherProfile = Profile::factory()->create([
+        'title' => 'Інша особа',
+        'bio' => 'Біографія іншої особи не має бути на цій сторінці.',
+    ]);
+    $otherAwardee->profileLink()->create(['profile_id' => $otherProfile->getKey()]);
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertDontSee('Біографія іншої особи не має бути на цій сторінці.');
+});
+it('stacks the profile photo above the text on mobile and floats it on larger screens', function () {
+    $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create([
+        'bio' => 'Тарас Шевченко — український поет і художник.',
+        'photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
+    ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    $response = $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk();
+
+    $content = $response->getContent();
+
+    // The float starts only from the sm breakpoint: on a phone the narrow column
+    // beside a floated photo would leave the biography unreadable.
+    expect($content)
+        ->toContain('sm:float-left')
+        ->toContain('mx-auto mb-4 block')
+        ->not->toMatch('/class="float-left\b/');
+
+    // The photo must precede the text in the markup: a float only wraps the
+    // content that follows it in the document.
+    $photoPosition = strpos($content, 'upload.wikimedia.org/wikipedia/commons/example.jpg');
+    $bioPosition = strpos($content, 'Тарас Шевченко — український поет і художник.');
+
+    expect($photoPosition)->not->toBeFalse()
+        ->and($bioPosition)->not->toBeFalse()
+        ->and($photoPosition)->toBeLessThan($bioPosition);
 });

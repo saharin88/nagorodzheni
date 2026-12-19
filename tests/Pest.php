@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /*
@@ -78,4 +79,39 @@ function decreeFixture(string $fileName): string
     expect($html)->not->toBeFalse();
 
     return $html;
+}
+
+/**
+ * Fake the Wikipedia API response with the given page payload.
+ *
+ * @param  array<string, mixed>  $page
+ */
+function fakeWikipediaPage(array $page): void
+{
+    Http::fake([
+        '*' => Http::response(['query' => ['pages' => [$page]]], 200),
+    ]);
+}
+
+/**
+ * Fake a successful Wikipedia API response for the given article.
+ */
+function fakeWikipediaArticle(string $title, string $text, ?string $photoUrl = null, ?string $url = null): void
+{
+    $page = [
+        'pageid' => 1234,
+        'title' => $title,
+        'extract' => $text,
+        'canonicalurl' => $url ?? 'https://uk.wikipedia.org/wiki/'.rawurlencode(str_replace(' ', '_', $title)),
+    ];
+
+    if ($photoUrl !== null) {
+        $page['thumbnail'] = [
+            'source' => $photoUrl,
+            'width' => 640,
+            'height' => 800,
+        ];
+    }
+
+    fakeWikipediaPage($page);
 }

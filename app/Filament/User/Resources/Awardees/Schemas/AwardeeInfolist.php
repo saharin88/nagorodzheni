@@ -25,6 +25,21 @@ class AwardeeInfolist
     {
         return $schema
             ->components([
+                ViewEntry::make('profile')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->visible(fn (Awardee $record): bool => $record->profile !== null
+                        && (filled($record->profile->bio)
+                            || filled($record->profile->photo)
+                            || filled($record->profile->wikipedia_url)))
+                    ->state(fn (Awardee $record): array => [
+                        'title' => $record->profile?->title,
+                        'bio' => $record->profile?->bio,
+                        'photo_url' => $record->profile?->photoUrl(),
+                        'wikipedia_url' => $record->profile?->wikipedia_url,
+                    ])
+                    ->view('filament.infolists.entries.profile'),
+
                 Section::make(__('Excerpt from the decree'))
                     ->columnSpanFull()
                     ->inlineLabel()
@@ -70,21 +85,6 @@ class AwardeeInfolist
                             ->color('primary')
                             ->tooltip(fn (Awardee $record): string => $record->decree->url),
                     ]),
-
-                //                Section::make(__('Biography from Wikipedia'))
-                //                    ->columnSpanFull()
-                //                    ->visible(fn (Awardee $record): bool => filled($record->wikipediaProfile?->extract))
-                //                    ->components([
-                //                        ViewEntry::make('wikipediaProfile')
-                //                            ->hiddenLabel()
-                //                            ->state(fn (Awardee $record): array => [
-                //                                'title' => $record->wikipediaProfile?->wiki_title,
-                //                                'extract' => $record->wikipediaProfile?->extract,
-                //                                'thumbnail_url' => $record->wikipediaProfile?->thumbnail_url,
-                //                                'page_url' => $record->wikipediaProfile?->page_url,
-                //                            ])
-                //                            ->view('filament.infolists.entries.wikipedia-profile'),
-                //                    ]),
             ]);
     }
 }
