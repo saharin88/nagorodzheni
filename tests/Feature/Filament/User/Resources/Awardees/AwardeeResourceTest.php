@@ -47,6 +47,24 @@ it('filters the awardees by rank', function () {
         ->assertCanNotSeeTableRecords([$otherAwardee]);
 });
 
+it('filters awardees by award and decree together', function () {
+    $decree = Decree::factory()->create();
+    $otherDecree = Decree::factory()->create();
+    $award = Award::factory()->create();
+    $otherAward = Award::factory()->create();
+
+    $matchingAwardee = Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create();
+    $sameAwardOtherDecree = Awardee::factory()->for($otherDecree, 'decree')->for($award, 'award')->create();
+    $sameDecreeOtherAward = Awardee::factory()->for($decree, 'decree')->for($otherAward, 'award')->create();
+
+    livewire(ListAwardees::class)
+        ->loadTable()
+        ->filterTable('award', [$award->getKey()])
+        ->filterTable('decree', [$decree->getKey()])
+        ->assertCanSeeTableRecords([$matchingAwardee])
+        ->assertCanNotSeeTableRecords([$sameAwardOtherDecree, $sameDecreeOtherAward]);
+});
+
 it('filters awardees by the type of the state award', function () {
     $orderAward = Award::factory()->create(['type' => AwardType::Order]);
     $medalAward = Award::factory()->create(['type' => AwardType::Medal]);

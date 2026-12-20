@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AwardType;
+use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Filament\User\Resources\Decrees\Pages\ListDecrees;
@@ -107,6 +108,23 @@ it('counts every awardee of the decree on its page', function () {
 
     // The counter stands in the details grid of the decree, beside its icon.
     expect($html)->toMatch('/fi-numeric[\s\S]*?<\/svg>\s*3\s*<\/div>/u');
+});
+
+it('links a decree award breakdown to the awardees filtered by award and decree', function () {
+    $decree = Decree::factory()->create(['number' => '875/2026']);
+    $award = Award::factory()->create(['name' => 'Орден «За мужність» III ступеня']);
+
+    Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create();
+
+    $expectedUrl = AwardeeResource::getFilteredIndexUrl([
+        'award' => [$award->getKey()],
+        'decree' => [$decree->getKey()],
+    ]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk()
+        ->assertSeeHtml('href="'.e($expectedUrl).'"')
+        ->assertSee($award->name);
 });
 
 it('names the posthumous part of the total awardees on the decree page', function () {

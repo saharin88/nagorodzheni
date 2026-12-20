@@ -3,7 +3,7 @@
 namespace App\Filament\User\Resources\Decrees\Schemas;
 
 use App\Contracts\AwardeeSearch;
-use App\Filament\User\Resources\Awards\AwardResource;
+use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Models\Award;
 use App\Models\Decree;
 use Filament\Infolists\Components\TextEntry;
@@ -92,7 +92,10 @@ class DecreeInfolist
             'rows' => $awardees->awardBreakdownByDecree($record)
                 ->map(fn (Award $award): array => [
                     'name' => $award->name,
-                    'award_url' => AwardResource::getUrl('view', ['record' => $award]),
+                    'award_url' => AwardeeResource::getFilteredIndexUrl([
+                        'award' => [$award->getKey()],
+                        'decree' => [$record->getKey()],
+                    ]),
                     'awardees_count' => (int) $award->awardees_count,
                     'posthumous_awardees_count' => (int) $award->posthumous_awardees_count,
                 ])
