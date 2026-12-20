@@ -6,6 +6,7 @@ use App\Filament\User\Pages\Dashboard;
 use App\Filament\User\Resources\Awardees\RelationManagers\NamesakesRelationManager;
 use App\Filament\User\Resources\Awards\RelationManagers\AwardeesRelationManager as AwardAwardeesRelationManager;
 use App\Filament\User\Resources\Decrees\RelationManagers\AwardeesRelationManager as DecreeAwardeesRelationManager;
+use App\Http\Middleware\AddTdmReservationHeaders;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
@@ -96,6 +97,7 @@ class UserPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                AddTdmReservationHeaders::class,
             ]);
     }
 }
