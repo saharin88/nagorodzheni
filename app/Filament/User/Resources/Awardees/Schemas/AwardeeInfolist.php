@@ -29,6 +29,7 @@ class AwardeeInfolist
                     ->hiddenLabel()
                     ->columnSpanFull()
                     ->visible(fn (Awardee $record): bool => $record->profile !== null
+                        && $record->profile->is_published
                         && (filled($record->profile->bio)
                             || filled($record->profile->photo)
                             || filled($record->profile->wikipedia_url)))

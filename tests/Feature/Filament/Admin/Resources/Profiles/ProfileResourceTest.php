@@ -38,6 +38,7 @@ it('creates a profile with an external photo and linked awardees', function () {
     livewire(CreateProfile::class)
         ->fillForm([
             'title' => 'Шевченко Тарас Григорович',
+            'is_published' => true,
             'photo_mode' => 'url',
             'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
             'bio' => 'Тарас Шевченко — український поет.',
@@ -49,6 +50,7 @@ it('creates a profile with an external photo and linked awardees', function () {
     $profile = Profile::query()->sole();
 
     expect($profile->title)->toBe('Шевченко Тарас Григорович')
+        ->and($profile->is_published)->toBeTrue()
         ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/example.jpg')
         ->and($profile->bio)->toBe('Тарас Шевченко — український поет.')
         ->and($awardee->fresh()->profile?->is($profile))->toBeTrue();
@@ -96,7 +98,8 @@ it('prefills the form with the linked awardees and the external photo', function
             'photo_mode' => 'url',
             'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
             'awardee_ids' => [$awardee->getKey()],
-        ]);
+        ])
+        ->assertSee('https://upload.wikimedia.org/wikipedia/commons/example.jpg', escape: false);
 });
 
 it('prefills the form with a stored photo', function () {
@@ -304,4 +307,51 @@ it('deletes a profile from the table action', function () {
         ->callAction(TestAction::make('delete')->table($profile));
 
     expect(Profile::query()->whereKey($profile->getKey())->exists())->toBeFalse();
+});
+
+it('filters profiles without an image', function () {
+    $withoutPhoto = Profile::factory()->create(['photo' => null]);
+    $withEmptyPhoto = Profile::factory()->create(['photo' => '   ']);
+    $withPhoto = Profile::factory()->create(['photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg']);
+
+    livewire(ListProfiles::class)
+        ->loadTable()
+        ->filterTable('has_photo', false)
+        ->assertCanSeeTableRecords([$withoutPhoto, $withEmptyPhoto])
+        ->assertCanNotSeeTableRecords([$withPhoto]);
+});
+
+it('preserves an external photo URL when switching between photo modes', function () {
+    $profile = Profile::factory()->create([
+        'photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
+    ]);
+
+    livewire(EditProfile::class, ['record' => $profile->getKey()])
+        ->fillForm(['photo_mode' => 'upload'])
+        ->assertSchemaStateSet([
+            'photo_mode' => 'upload',
+            'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
+        ])
+        ->fillForm(['photo_mode' => 'url'])
+        ->assertSchemaStateSet([
+            'photo_mode' => 'url',
+            'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
+        ]);
+});
+
+it('preserves a stored photo when switching to URL mode without changing the URL', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-photos/example.jpg', 'image');
+
+    $profile = Profile::factory()->create(['photo' => 'profile-photos/example.jpg']);
+
+    livewire(EditProfile::class, ['record' => $profile->getKey()])
+        ->fillForm([
+            'photo_mode' => 'url',
+            'photo_url' => null,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($profile->refresh()->photo)->toBe('profile-photos/example.jpg');
 });

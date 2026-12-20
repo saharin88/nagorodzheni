@@ -21,6 +21,7 @@ class ProfileFactory extends Factory
             'title' => fake()->name(),
             'bio' => fake()->sentence(12),
             'photo' => null,
+            'is_published' => true,
         ];
     }
 }

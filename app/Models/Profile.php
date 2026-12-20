@@ -21,11 +21,12 @@ use Illuminate\Support\Str;
  * @property string|null $bio
  * @property string|null $photo
  * @property string|null $wikipedia_url
+ * @property bool $is_published
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Awardee> $awardees
  */
-#[Fillable(['title', 'bio', 'photo', 'wikipedia_url'])]
+#[Fillable(['title', 'bio', 'photo', 'wikipedia_url', 'is_published'])]
 class Profile extends Model
 {
     /** @use HasFactory<ProfileFactory> */
@@ -109,5 +110,17 @@ class Profile extends Model
         }
 
         return filter_var($photo, FILTER_VALIDATE_URL) !== false;
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_published' => 'boolean',
+        ];
     }
 }

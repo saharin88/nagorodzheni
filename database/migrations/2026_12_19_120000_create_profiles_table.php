@@ -24,6 +24,7 @@ return new class extends Migration
             $table->string('photo', 2048)->nullable();
             // The Wikipedia article the biography was generated from, linked from its end.
             $table->string('wikipedia_url', 2048)->nullable();
+            $table->boolean('is_published')->default(false);
             $table->timestamps();
         });
 

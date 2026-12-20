@@ -98,7 +98,7 @@ class AwardeesTable
                         ? ProfileResource::getUrl('edit', ['record' => $record->profile])
                         : null)
                     ->color('primary')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('rank')

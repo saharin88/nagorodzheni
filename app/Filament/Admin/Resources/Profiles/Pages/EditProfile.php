@@ -44,6 +44,8 @@ class EditProfile extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        return ProfileForm::mergePhoto($data, $this->data ?? []);
+        $record = $this->record instanceof Profile ? $this->record : null;
+
+        return ProfileForm::mergePhoto($data, $this->data ?? [], $record);
     }
 }

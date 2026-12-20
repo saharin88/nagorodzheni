@@ -405,6 +405,7 @@ it('shows the profile block with the biography and the photo', function () {
     ]);
     $profile = Profile::factory()->create([
         'title' => 'Шевченко Тарас Григорович',
+        'is_published' => true,
         'bio' => 'Тарас Шевченко — український поет і художник.',
         'photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
         'wikipedia_url' => 'https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович'),
@@ -519,6 +520,18 @@ it('hides the profile block when the awardee has no profile', function () {
     $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
         ->assertOk()
         ->assertDontSee('Біографія іншої особи не має бути на цій сторінці.');
+});
+it('hides the profile block when the profile is unpublished', function () {
+    $awardee = Awardee::factory()->create();
+    $profile = Profile::factory()->create([
+        'bio' => 'Цю біографію не повинно бути видно.',
+        'is_published' => false,
+    ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    $this->get(AwardeeResource::getUrl('view', ['record' => $awardee]))
+        ->assertOk()
+        ->assertDontSee('Цю біографію не повинно бути видно.');
 });
 it('stacks the profile photo above the text on mobile and floats it on larger screens', function () {
     $awardee = Awardee::factory()->create();

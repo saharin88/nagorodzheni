@@ -250,6 +250,8 @@
     "Edit profile": "Редагувати профіль",
     "Profile title": "Заголовок",
     "Photo": "Фото",
+    "With image": "З фото",
+    "Without image": "Без фото",
     "Photo source": "Джерело фото",
     "Link": "Посилання",
     "Upload": "Завантаження",
@@ -298,5 +300,7 @@
     "Profile generation errors: :count": "Помилок генерації профілів: :count",
     "and :count more": "та ще :count",
     "awardee #:id": "нагороджений #:id",
-    "Read full article on Wikipedia": "Читати повну статтю у Вікіпедії"
+    "Read full article on Wikipedia": "Читати повну статтю у Вікіпедії",
+    "Published": "Опубліковано",
+    "Main information": "Основна інформація"
 }
