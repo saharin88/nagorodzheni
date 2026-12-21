@@ -13,10 +13,7 @@
     <div class="flex h-full items-center justify-between gap-4 px-1 py-1">
         @if ($url)
             <a
-                href="{{ $url }}"
-                @if ($shouldOpenUrlInNewTab())
-                    target="_blank" rel="noopener noreferrer"
-                @endif
+                {{ \Filament\Support\generate_href_html($url, $shouldOpenUrlInNewTab()) }}
                 class="min-w-0 flex-1 cursor-pointer no-underline"
             >
                 <span class="fi-wi-stats-overview-stat-label-ctn block">
