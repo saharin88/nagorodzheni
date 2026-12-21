@@ -5,7 +5,8 @@ namespace App\Filament\Admin\Resources\Decrees\Tables;
 use App\Exceptions\AwardeeNameInflectionException;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
-use App\Filament\AwardTypeFilter;
+use App\Filament\Tables\Filters\AwardTypeFilter;
+use App\Filament\Tables\Filters\DecreeYearFilter;
 use App\Models\Decree;
 use App\Services\DecreeAwardeeImporter;
 use Filament\Actions\Action;
@@ -19,7 +20,6 @@ use Filament\Support\Enums\IconSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -130,32 +130,7 @@ class DecreesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('decree_year')
-                    ->label(__('Year'))
-                    ->multiple()
-                    ->options(fn (): array => Decree::query()
-                        ->whereNotNull('date')
-                        // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
-                        ->selectRaw(Decree::dateYearExpression().' as year')
-                        ->distinct()
-                        ->orderByDesc('year')
-                        ->pluck('year', 'year')
-                        ->toArray()
-                    )
-                    ->query(fn (Builder $query, array $data): Builder => $query->when(
-                        $data['values'] ?? [],
-                        fn (Builder $query, array $years): Builder => $query->where(
-                            function (Builder $query) use ($years): void {
-                                foreach ($years as $year) {
-                                    $query->orWhereBetween('date', [
-                                        "{$year}-01-01 00:00:00",
-                                        "{$year}-12-31 23:59:59",
-                                    ]);
-                                }
-                            }
-                        )
-                    ))
-                    ->native(false),
+                DecreeYearFilter::make(),
                 AwardTypeFilter::make('awardees.award'),
                 TernaryFilter::make('is_hero')
                     ->label(__('Hero of Ukraine title'))

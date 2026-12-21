@@ -5,13 +5,14 @@ namespace App\Filament\Admin\Resources\Awardees\Tables;
 use App\Filament\Admin\Resources\Awardees\Actions\CreateProfileFromWikipediaAction;
 use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\Admin\Resources\Profiles\ProfileResource;
-use App\Filament\AwardTypeFilter;
 use App\Filament\Concerns\SortsAwardeesByDecreeDate;
+use App\Filament\Tables\Filters\AwardeeRankFilter;
+use App\Filament\Tables\Filters\AwardTypeFilter;
+use App\Filament\Tables\Filters\DecreeYearFilter;
 use App\Jobs\CreateProfilesFromWikipediaJob;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
 use App\Models\Awardee;
-use App\Models\Decree;
 use App\Models\Profile;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -31,7 +32,6 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 class AwardeesTable
 {
@@ -101,22 +101,7 @@ class AwardeesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('rank')
-                    ->label(__('Rank'))
-                    ->multiple()
-                    ->options(fn (): array => Awardee::query()
-                        ->selectRaw('rank, COUNT(*) as rank_count')
-                        ->groupBy('rank')
-                        ->orderByDesc('rank_count')
-                        ->pluck('rank', 'rank')
-                        // The rank is free-form text, so a full phrase would widen
-                        // the dropdown. Only the label is shortened; the option value
-                        // stays the exact rank the filter compares.
-                        ->map(fn (string $rank): string => Str::limit($rank, 60))
-                        ->toArray()
-                    )
-                    ->optionsLimit(limit: 10)
-                    ->searchable(),
+                AwardeeRankFilter::make(),
                 SelectFilter::make('award')
                     ->label(__('Award'))
                     ->searchable()
@@ -135,38 +120,10 @@ class AwardeesTable
                     ->multiple()
                     ->optionsLimit(limit: 10)
                     ->preload(),
-                SelectFilter::make('decree_year')
-                    ->label(__('Year'))
-                    ->multiple()
-                    // Only the years that actually have awardees are offered, so a year of a
-                    // decree that was never imported cannot lead to an empty list.
-                    ->options(fn (): array => Decree::query()
-                        ->whereHas('awardees')
-                        ->whereNotNull('date')
-                        // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
-                        ->selectRaw(Decree::dateYearExpression().' as year')
-                        ->distinct()
-                        ->orderByDesc('year')
-                        ->pluck('year', 'year')
-                        ->toArray()
-                    )
-                    ->query(fn (Builder $query, array $data): Builder => $query->when(
-                        $data['values'] ?? [],
-                        fn (Builder $query, array $years): Builder => $query->whereHas(
-                            'decree',
-                            fn (Builder $query): Builder => $query->where(
-                                function (Builder $query) use ($years): void {
-                                    foreach ($years as $year) {
-                                        $query->orWhereBetween('date', [
-                                            "{$year}-01-01 00:00:00",
-                                            "{$year}-12-31 23:59:59",
-                                        ]);
-                                    }
-                                }
-                            )
-                        )
-                    ))
-                    ->native(false),
+                DecreeYearFilter::make(
+                    relationship: 'decree',
+                    optionsQuery: fn (Builder $query): Builder => $query->whereHas('awardees'),
+                ),
                 TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))

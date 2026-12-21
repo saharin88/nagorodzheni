@@ -2,7 +2,8 @@
 
 namespace App\Filament\User\Resources\Decrees\Tables;
 
-use App\Filament\AwardTypeFilter;
+use App\Filament\Tables\Filters\AwardTypeFilter;
+use App\Filament\Tables\Filters\DecreeYearFilter;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Decree;
@@ -14,7 +15,6 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,33 +99,9 @@ class DecreesTable
                     ->toggleable(),
             ])
             ->filters([
-                SelectFilter::make('decree_year')
-                    ->label(__('Year'))
-                    ->multiple()
-                    ->options(fn (): array => Decree::query()
-                        ->where('is_amendment', false)
-                        ->whereNotNull('date')
-                        // @phpstan-ignore argument.type (the expression is composed per driver, while Larastan insists on a literal string)
-                        ->selectRaw(Decree::dateYearExpression().' as year')
-                        ->distinct()
-                        ->orderByDesc('year')
-                        ->pluck('year', 'year')
-                        ->toArray()
-                    )
-                    ->query(fn (Builder $query, array $data): Builder => $query->when(
-                        $data['values'] ?? [],
-                        fn (Builder $query, array $years): Builder => $query->where(
-                            function (Builder $query) use ($years): void {
-                                foreach ($years as $year) {
-                                    $query->orWhereBetween('date', [
-                                        "{$year}-01-01 00:00:00",
-                                        "{$year}-12-31 23:59:59",
-                                    ]);
-                                }
-                            }
-                        )
-                    ))
-                    ->native(false),
+                DecreeYearFilter::make(
+                    optionsQuery: fn (Builder $query): Builder => $query->where('is_amendment', false),
+                ),
                 AwardTypeFilter::make('awardees.award'),
                 TernaryFilter::make('is_hero')
                     ->label(__('Hero of Ukraine title'))

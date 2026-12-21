@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament;
+namespace App\Filament\Tables\Filters;
 
 use App\Enums\AwardType;
 use Filament\Tables\Filters\SelectFilter;
