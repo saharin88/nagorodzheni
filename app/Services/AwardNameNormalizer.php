@@ -241,6 +241,9 @@ final class AwardNameNormalizer
      */
     private function repairTitle(string $name): string
     {
+        // The old decrees prefix the order of Merit with the presidential distinction wording.
+        $name = (string) preg_replace('/^відзнака\s+Президента\s+України\s*[–—-]\s*(?=орден(?!\p{L}))/iu', '', $name);
+
         // The site glues the type word to the following word, as in "медальЗа військову службу".
         $name = (string) preg_replace('/^(орден|медаль|відзнака)(?=[А-ЯІЇЄҐ«])/u', '$1 ', $name);
 

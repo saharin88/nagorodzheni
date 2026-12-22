@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Decrees\Schemas;
 
 use App\Contracts\DecreeMetaParser;
 use App\Exceptions\DecreeParseException;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -105,6 +106,22 @@ class DecreeForm
                                     : __('Awarding decree')),
                         ]),
                 ])
+                    ->submitAction(
+                        new HtmlString(
+                            '<div class="flex items-center gap-3">'
+                            .Action::make('create')
+                                ->label(__('Add decree'))
+                                ->submit('create')
+                                ->toHtml()
+                            .Action::make('createAndImportAwardees')
+                                ->label(__('Add decree and import awardees'))
+                                ->color('gray')
+                                ->callParent('callMountedAction')
+                                ->arguments(['importAwardees' => true])
+                                ->toHtml()
+                            .'</div>'
+                        )
+                    )
                     ->columnSpanFull(),
             ]);
     }

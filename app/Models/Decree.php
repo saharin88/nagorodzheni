@@ -27,7 +27,6 @@ use Illuminate\Support\Facades\DB;
  * @property-read int|null $posthumous_awardees_count
  * @property-read string $date_only
  * @property-read int $number_ordinal
- * @property-read string $rada_url
  * @property-read string|null $amendment_note
  * @property-read bool|null $has_amendments
  * @property-read bool|null $has_pending_amendments
@@ -112,11 +111,12 @@ class Decree extends Model
      * Restore the decree number from its URL segment.
      *
      * Only the canonical "<ordinal>-<year>" shape is converted, so anything else is
-     * passed through untouched and simply does not match a record.
+     * passed through untouched and simply does not match a record. The decrees of the
+     * Verkhovna Rada archive keep the year with two digits before 2000 ("1317/98").
      */
     public static function slugToNumber(string $slug): string
     {
-        return preg_replace('/^(\d+)-(\d{4})$/', '$1/$2', $slug) ?? $slug;
+        return preg_replace('/^(\d+)-(\d{2,4})$/', '$1/$2', $slug) ?? $slug;
     }
 
     /**
@@ -146,25 +146,6 @@ class Decree extends Model
     protected function numberOrdinal(): Attribute
     {
         return Attribute::get(fn (): int => (int) explode('/', $this->number, 2)[0]);
-    }
-
-    /**
-     * The address of the decree in the archive of the Verkhovna Rada of Ukraine.
-     *
-     * The `url` column keeps the president.gov.ua page, whose address ends with a hash
-     * that cannot be derived, so it is used as is. The parliament archive addresses a
-     * document by the number alone, so this address is built from the number: the decree
-     * "460/2008" resolves to https://zakon.rada.gov.ua/laws/show/460/2008.
-     *
-     * @return Attribute<non-falsy-string, never>
-     */
-    protected function radaUrl(): Attribute
-    {
-        return Attribute::get(fn (): string => sprintf(
-            '%s/%s',
-            rtrim((string) config('services.rada.documents_url'), '/'),
-            $this->number,
-        ));
     }
 
     /**

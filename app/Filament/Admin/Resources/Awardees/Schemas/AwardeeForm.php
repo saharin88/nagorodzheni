@@ -16,6 +16,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Illuminate\Support\Uri;
 
 class AwardeeForm
 {
@@ -67,7 +68,7 @@ class AwardeeForm
                                 return new HtmlString(sprintf(
                                     '<a href="%s" target="_blank" rel="noopener noreferrer" class="underline">%s</a>',
                                     e($url),
-                                    e(__('Decree on the President of Ukraine website')),
+                                    e(Uri::of($url)->host()),
                                 ));
                             })
                             ->required(),

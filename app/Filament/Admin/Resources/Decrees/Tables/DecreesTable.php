@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Support\Uri;
 use InvalidArgumentException;
 
 class DecreesTable
@@ -143,22 +144,13 @@ class DecreesTable
                     ->native(false),
             ])
             ->recordActions([
-                ActionGroup::make([
-                    Action::make('president')
-                        ->label(__('Decree on the President of Ukraine website'))
-                        ->url(fn ($record) => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)
-                        ->visible(fn ($record) => filled($record->url)),
-
-                    Action::make('rada')
-                        ->label(__('Decree on the Verkhovna Rada website'))
-                        ->url(fn ($record) => $record->rada_url, shouldOpenInNewTab: true)
-                        ->visible(fn ($record) => filled($record->rada_url)),
-                ])
-                    ->dropdownWidth(Width::TwoExtraSmall)
+                Action::make('source')
+                    ->label(fn (Decree $record): string => Uri::of($record->url)->host())
+                    ->url(fn (Decree $record): string => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)
+                    ->visible(fn (Decree $record): bool => filled($record->url))
                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                     ->link()
-                    ->iconSize(IconSize::Small)
-                    ->label(__('Sources')),
+                    ->iconSize(IconSize::Small),
                 ActionGroup::make([
                     Action::make('importAwardees')
                         ->label(__('Import awardees and awards'))
@@ -226,7 +218,7 @@ class DecreesTable
                         }),
                     DeleteAction::make(),
                 ])
-                    ->dropdownWidth(fn (Decree $record): ?Width => $record->has_amendments ? Width::Small : null),
+                    ->dropdownWidth(fn (Decree $record): ?Width => $record->has_amendments || (! $record->is_amendment && ! $record->has_applied_amendments) ? Width::ExtraSmall : null),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

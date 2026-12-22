@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Contracts\DecreeHtmlFetcher;
+use App\Contracts\PresidentDecreeHtmlFetcher as PresidentDecreeHtmlFetcherContract;
 use App\Exceptions\DecreeParseException;
 use GuzzleHttp\Cookie\CookieJar;
 use GuzzleHttp\Cookie\CookieJarInterface;
@@ -18,7 +18,7 @@ use InvalidArgumentException;
 use Throwable;
 use Uri\Rfc3986\Uri;
 
-class PresidentDecreeHtmlFetcher implements DecreeHtmlFetcher
+class PresidentDecreeHtmlFetcher implements PresidentDecreeHtmlFetcherContract
 {
     private const string ALLOWED_HOST = 'president.gov.ua';
 
@@ -103,11 +103,18 @@ class PresidentDecreeHtmlFetcher implements DecreeHtmlFetcher
         }
 
         $host = $uri->getHost();
-        if ($host === null || ! str_ends_with(mb_strtolower($host), self::ALLOWED_HOST)) {
+        if ($host === null || ! $this->isAllowedHost($host)) {
             throw new InvalidArgumentException(__('Invalid decree URL host: :url', ['url' => $url]));
         }
 
         return $uri->toString();
+    }
+
+    private function isAllowedHost(string $host): bool
+    {
+        $host = mb_strtolower($host);
+
+        return $host === self::ALLOWED_HOST || str_ends_with($host, '.'.self::ALLOWED_HOST);
     }
 
     /**

@@ -24,6 +24,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Illuminate\Support\Uri;
 
 use function Pest\Livewire\livewire;
 
@@ -328,15 +329,14 @@ it('shows the create page heading in the correct grammatical case', function () 
 });
 
 it('shows the decree source link under the decree field on the edit page', function () {
-    $decree = Decree::factory()->create([
-        'url' => 'https://www.president.gov.ua/documents/8752026-61465',
-    ]);
+    $url = 'https://www.president.gov.ua/documents/8752026-61465';
+    $decree = Decree::factory()->create(compact('url'));
     $awardee = Awardee::factory()->for($decree, 'decree')->create();
 
     $this->get(AwardeeResource::getUrl('edit', ['record' => $awardee]))
         ->assertOk()
-        ->assertSee('Указ на сайті Президента України')
-        ->assertSee('href="https://www.president.gov.ua/documents/8752026-61465"', escape: false);
+        ->assertSee(Uri::of($url)->host())
+        ->assertSee('href="'.$url.'"', escape: false);
 });
 
 it('queues the nominative names filling for the selected awardees', function () {

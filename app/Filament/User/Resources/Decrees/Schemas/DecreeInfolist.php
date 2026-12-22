@@ -15,6 +15,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
+use Illuminate\Support\Uri;
 
 class DecreeInfolist
 {
@@ -58,7 +59,7 @@ class DecreeInfolist
 
                                 TextEntry::make('url')
                                     ->label(__('Decree URL'))
-                                    ->state(__('president.gov.ua'))
+                                    ->state(fn (Decree $record): string => Uri::of($record->url)->host())
                                     ->url(fn (Decree $record): ?string => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)
                                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                                     ->color('primary')

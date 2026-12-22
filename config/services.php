@@ -39,15 +39,14 @@ return [
     | Verkhovna Rada of Ukraine
     |--------------------------------------------------------------------------
     |
-    | The parliament archive addresses a document by its number alone, so a decree
-    | can be linked there without any request being made. The base address lives in
-    | the configuration rather than in the code, so a change of the archive host or
-    | a mirror does not require a release.
+    | The parliament archive is used to read classification lists and decree pages.
     |
     */
 
     'rada' => [
-        'documents_url' => env('RADA_DOCUMENTS_URL', 'https://zakon.rada.gov.ua/laws/show'),
+        'classification_url' => env('RADA_CLASSIFICATION_URL', 'https://zakon.rada.gov.ua/laws/main'),
+        'request_delay_ms' => (int) env('RADA_REQUEST_DELAY_MS', 2500),
+        'waf_token' => env('RADA_WAF_TOKEN'),
     ],
 
     'google_analytics' => [

@@ -2,11 +2,11 @@
 
 namespace App\Contracts;
 
-use App\Services\PresidentDecreeHtmlFetcher;
+use App\Services\SourceAwareDecreeHtmlFetcher;
 use Illuminate\Container\Attributes\Bind;
 use Illuminate\Container\Attributes\Singleton;
 
-#[Bind(PresidentDecreeHtmlFetcher::class)]
+#[Bind(SourceAwareDecreeHtmlFetcher::class)]
 #[Singleton]
 interface DecreeHtmlFetcher
 {

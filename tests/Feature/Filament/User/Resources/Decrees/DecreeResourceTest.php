@@ -68,7 +68,7 @@ it('links a decree in the table to its view page', function () {
         ->assertSee(DecreeResource::getUrl('view', ['record' => $decree]));
 });
 
-it('offers the president and the parliament archive links as row actions', function () {
+it('offers the stored decree URL as a host-labelled source action', function () {
     $decree = Decree::factory()->create([
         'number' => '875/2026',
         'url' => 'https://www.president.gov.ua/documents/8752025-50123',
@@ -77,10 +77,9 @@ it('offers the president and the parliament archive links as row actions', funct
     livewire(ListDecrees::class)
         ->assertTableColumnDoesNotExist('url')
         ->assertTableColumnDoesNotExist('is_rada_available')
-        ->assertActionExists(TestAction::make('president')->table($decree))
-        ->assertActionHasUrl(TestAction::make('president')->table($decree), 'https://www.president.gov.ua/documents/8752025-50123')
-        ->assertActionExists(TestAction::make('rada')->table($decree))
-        ->assertActionHasUrl(TestAction::make('rada')->table($decree), 'https://zakon.rada.gov.ua/laws/show/875/2026');
+        ->assertActionExists(TestAction::make('source')->table($decree))
+        ->assertActionHasLabel(TestAction::make('source')->table($decree), 'www.president.gov.ua')
+        ->assertActionHasUrl(TestAction::make('source')->table($decree), 'https://www.president.gov.ua/documents/8752025-50123');
 });
 
 it('opens the decree page with its details for the visitors', function () {

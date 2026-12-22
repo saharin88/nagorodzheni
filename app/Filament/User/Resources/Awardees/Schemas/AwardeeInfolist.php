@@ -12,6 +12,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
+use Illuminate\Support\Uri;
 
 /**
  * Read-only presentation of a single award record of a person.
@@ -80,7 +81,7 @@ class AwardeeInfolist
 
                         TextEntry::make('decree.url')
                             ->label(__('Decree URL'))
-                            ->state(__('president.gov.ua'))
+                            ->state(fn (Awardee $record): string => Uri::of($record->decree->url)->host())
                             ->url(fn (Awardee $record): ?string => Str::sanitizeUrl($record->decree->url), shouldOpenInNewTab: true)
                             ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                             ->color('primary')

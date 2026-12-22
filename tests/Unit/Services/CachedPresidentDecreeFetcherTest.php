@@ -280,6 +280,11 @@ it('rejects a decree url whose host only ends with the allowed host', function (
         ->toThrow(InvalidArgumentException::class, 'Неприпустимий хост URL указу');
 });
 
+it('rejects a decree url whose host only has the allowed host as a suffix', function () {
+    expect(fn () => app(DecreeHtmlFetcher::class)->fetchHtml('https://evilpresident.gov.ua/documents/8752026-61465'))
+        ->toThrow(InvalidArgumentException::class, 'Неприпустимий хост URL указу');
+});
+
 it('rejects a decree url that has no host at all', function () {
     expect(fn () => app(DecreeHtmlFetcher::class)->fetchHtml('/documents/8752026-61465'))
         ->toThrow(InvalidArgumentException::class, 'Дозволено лише схему HTTPS');

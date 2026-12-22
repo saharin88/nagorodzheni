@@ -2,11 +2,11 @@
 
 namespace App\Contracts;
 
-use App\Services\PresidentDecreeParser;
+use App\Services\SourceAwareDecreeParser;
 use Illuminate\Container\Attributes\Bind;
 use Illuminate\Container\Attributes\Singleton;
 
-#[Bind(PresidentDecreeParser::class)]
+#[Bind(SourceAwareDecreeParser::class)]
 #[Singleton]
 interface DecreeAwardeeParser
 {

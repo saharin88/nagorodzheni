@@ -8,10 +8,8 @@ use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Models\Decree;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\IconSize;
-use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
@@ -19,6 +17,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
+use Illuminate\Support\Uri;
 
 class DecreesTable
 {
@@ -110,22 +109,13 @@ class DecreesTable
                     ->native(false),
             ])
             ->recordActions([
-                ActionGroup::make([
-                    Action::make('president')
-                        ->label(__('Decree on the President of Ukraine website'))
-                        ->url(fn ($record) => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)
-                        ->visible(fn ($record) => filled($record->url)),
-
-                    Action::make('rada')
-                        ->label(__('Decree on the Verkhovna Rada website'))
-                        ->url(fn ($record) => $record->rada_url, shouldOpenInNewTab: true)
-                        ->visible(fn ($record) => filled($record->rada_url)),
-                ])
-                    ->dropdownWidth(Width::TwoExtraSmall)
+                Action::make('source')
+                    ->label(fn (Decree $record): string => Uri::of($record->url)->host())
+                    ->url(fn (Decree $record): string => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)
+                    ->visible(fn (Decree $record): bool => filled($record->url))
                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                     ->link()
-                    ->iconSize(IconSize::Small)
-                    ->label(__('Sources')),
+                    ->iconSize(IconSize::Small),
             ]);
     }
 }

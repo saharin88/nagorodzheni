@@ -12,6 +12,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,7 @@ final class CreateProfileFromWikipediaAction
             ->label(__('Create profile from Wikipedia'))
             ->icon(Heroicon::OutlinedSparkles)
             ->modalHeading(__('Create profile from Wikipedia'))
+            ->modalWidth(Width::Medium)
             ->modalDescription(__('The article is searched by the awardee full name in the nominative case. You can correct the title before generating.'))
             ->modalSubmitActionLabel(__('Create profile'))
             ->visible(fn (Awardee $record): bool => $record->profile === null)

@@ -1,0 +1,127 @@
+<?php
+
+use App\Contracts\DecreeAwardeeParser;
+use App\Contracts\DecreeHtmlFetcher;
+use App\Contracts\DecreeMetaParser;
+use Tests\TestCase;
+
+uses(TestCase::class);
+
+function fakeRadaDecreeHtml(string $html): void
+{
+    $fetcher = Mockery::mock(DecreeHtmlFetcher::class);
+    $fetcher->shouldReceive('fetchHtml')->andReturn($html);
+
+    app()->instance(DecreeHtmlFetcher::class, $fetcher);
+}
+
+it('parses the Rada decree number, date and Hero flag', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/1317/98';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_1317_98.html'));
+
+    $parser = app(DecreeMetaParser::class);
+
+    expect($parser->getDecreeNumber($url))->toBe('1317/98')
+        ->and($parser->getDecreeDate($url)->toDateString())->toBe('1998-11-26')
+        ->and($parser->isHeroDecree($url))->toBeTrue();
+});
+
+it('parses the awardee of the 1998 Hero of Ukraine decree', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/1317/98';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_1317_98.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(1)
+        ->and($awardees[0]['full_name'])->toBe('Патона Бориса Євгеновича')
+        ->and($awardees[0]['rank'])->toContain('президента Національної академії наук України')
+        ->and($awardees[0]['award'])->toBe('звання Герой України')
+        ->and($awardees[0]['is_posthumous'])->toBeFalse();
+});
+
+it('parses the old columnar list of honorary titles', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/1192/95';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_1192_95.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(35)
+        ->and($awardees[0]['full_name'])->toBe('Антощенку Володимиру Петровичу')
+        ->and($awardees[0]['rank'])->toStartWith('начальникові будівельно-монтажного управління')
+        ->and($awardees[0]['award'])->toBe('почесне звання «Заслужений будівельник України»');
+});
+
+it('parses the old order and medal decree', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/1193/2008';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_1193_2008.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(14)
+        ->and($awardees[0]['full_name'])->toBe('Новохатського Костянтина Євгеновича')
+        ->and($awardees[0]['award'])->toBe('орден «За заслуги» ІІІ ступеня')
+        ->and($awardees[array_key_last($awardees)]['award'])->toBe('почесне звання «Заслужений працівник культури України»');
+});
+
+it('parses the 1998 mixed award decree and normalizes the order of Merit', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/1421/98';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_1421_98.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(17)
+        ->and($awardees[0]['full_name'])->toBe('Орленка Петра Федоровича')
+        ->and($awardees[0]['award'])->toBe('орден «За заслуги» ІІІ ступеня');
+});
+
+it('parses the 1992 state prize decree', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/637/92';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_637_92.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(16)
+        ->and($awardees[0]['full_name'])->toBe('Набоку Юрію Михайловичу')
+        ->and($awardees[0]['rank'])->toStartWith('головному архітекторові проектів')
+        ->and($awardees[0]['award'])->toBe('Державна премія України по архітектурі');
+});
+
+it('parses the newer Hero of Ukraine decree', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/499/2025';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_499_2025.html'));
+
+    expect(app(DecreeMetaParser::class)->getDecreeNumber($url))->toBe('499/2025')
+        ->and(app(DecreeMetaParser::class)->isHeroDecree($url))->toBeTrue()
+        ->and(app(DecreeAwardeeParser::class)->getAwardees($url))->toBe([
+            [
+                'full_name' => 'Яровому Олегу Вікторовичу',
+                'rank' => 'солдату',
+                'award' => 'звання Герой України',
+                'is_posthumous' => true,
+            ],
+        ]);
+});
+
+it('parses the newer table of awardees', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/1010/2025';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_1010_2025.html'));
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+    $last = $awardees[array_key_last($awardees)];
+
+    expect($awardees)->toHaveCount(300)
+        ->and($awardees[0]['full_name'])->toBe('Білінчука-Портяка Ореста Васильовича')
+        ->and($awardees[0]['rank'])->toBe('молодшого сержанта')
+        ->and($awardees[0]['award'])->toBe('відзнака Президента України «Хрест бойових заслуг»')
+        ->and($awardees[0]['is_posthumous'])->toBeTrue()
+        ->and($last['full_name'])->toBe('Швеця Ігоря Олександровича')
+        ->and($last['award'])->toBe('медаль «Захиснику Вітчизни»');
+});

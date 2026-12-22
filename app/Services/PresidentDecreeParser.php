@@ -3,9 +3,10 @@
 namespace App\Services;
 
 use App\Contracts\DecreeAmendmentParser;
+use App\Contracts\DecreeAwardeeBlockParser;
 use App\Contracts\DecreeAwardeeParser;
-use App\Contracts\DecreeHtmlFetcher;
 use App\Contracts\DecreeMetaParser;
+use App\Contracts\PresidentDecreeHtmlFetcher as PresidentDecreeHtmlFetcherContract;
 use App\Exceptions\DecreeParseException;
 use App\Models\Award;
 use Carbon\CarbonImmutable;
@@ -13,7 +14,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Str;
 
-class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParser, DecreeMetaParser
+class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlockParser, DecreeAwardeeParser, DecreeMetaParser
 {
     private const array UKRAINIAN_MONTHS = [
         'січня' => 1, 'лютого' => 2, 'березня' => 3, 'квітня' => 4,
@@ -366,9 +367,17 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private array $amendedDecreesCache = [];
 
     public function __construct(
-        private readonly DecreeHtmlFetcher $htmlFetcher,
+        private readonly PresidentDecreeHtmlFetcherContract $htmlFetcher,
         private readonly AwardNameNormalizer $awardNameNormalizer,
     ) {}
+
+    /**
+     * Use the already fetched page of the decree instead of asking the fetcher again.
+     */
+    public function preloadHtml(string $decreeUrl, string $html): void
+    {
+        $this->htmlCache[$decreeUrl] = $html;
+    }
 
     public function getDecreeNumber(string $decreeUrl): string
     {
@@ -432,7 +441,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     public function getAmendedDecrees(string $decreeUrl): array
     {
         return $this->amendedDecreesCache[$decreeUrl] ??= $this->parseAmendedDecrees(
-            $this->htmlFetcher->fetchHtml($decreeUrl),
+            $this->fetchCachedHtml($decreeUrl),
             $decreeUrl,
         );
     }
@@ -440,7 +449,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     private function getDescriptionHaystack(string $decreeUrl): string
     {
         return $this->descriptionCache[$decreeUrl] ??= $this->buildDescriptionHaystack(
-            HTMLDocument::createFromString($this->htmlFetcher->fetchHtml($decreeUrl), LIBXML_NOERROR),
+            HTMLDocument::createFromString($this->fetchCachedHtml($decreeUrl), LIBXML_NOERROR),
         );
     }
 
@@ -450,7 +459,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
     public function getAwardees(string $decreeUrl): array
     {
         return $this->awardeesCache[$decreeUrl] ??= $this->parseAwardees(
-            $this->htmlFetcher->fetchHtml($decreeUrl),
+            $this->fetchCachedHtml($decreeUrl),
             $decreeUrl,
         );
     }
@@ -619,6 +628,17 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeParse
             ? $this->resolvePrizeAwardName($document)
             : null;
 
+        return $this->getAwardeesFromBlocks($blocks, $decreeUrl, $prizeAwardName);
+    }
+
+    /**
+     * Read the awardees of already normalised text blocks of a decree.
+     *
+     * @param  list<string>  $blocks
+     * @return list<array{full_name: string, rank: string, award: string, is_posthumous: bool}>
+     */
+    public function getAwardeesFromBlocks(array $blocks, string $decreeUrl, ?string $prizeAwardName = null): array
+    {
         $awardees = [];
         $award = '';
         $hasAwardStarted = false;

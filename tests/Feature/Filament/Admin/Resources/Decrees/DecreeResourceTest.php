@@ -3,6 +3,7 @@
 use App\Contracts\AwardDecreeSynchronizer;
 use App\Contracts\DecreeAmendmentImporter as DecreeAmendmentImporterContract;
 use App\Contracts\DecreeMetaParser;
+use App\Contracts\RadaAwardDecreeSynchronizer;
 use App\Enums\AwardType;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
@@ -124,6 +125,134 @@ it('creates a decree from the form', function () {
         'is_hero' => false,
     ]);
     expect(Decree::query()->where('number', '875/2026')->firstOrFail()->date->toDateString())->toBe('2026-09-04');
+});
+
+it('creates a Rada decree and imports its awardees from the wizard', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/1317/98';
+
+    $decreeMetaParser = Mockery::mock(DecreeMetaParser::class);
+    $decreeMetaParser->shouldReceive('getDecreeNumber')
+        ->once()
+        ->with($url)
+        ->andReturn('1317/98');
+    $decreeMetaParser->shouldReceive('getDecreeDate')
+        ->once()
+        ->with($url)
+        ->andReturn(CarbonImmutable::parse('1998-11-26'));
+    $decreeMetaParser->shouldReceive('isHeroDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(true);
+    $decreeMetaParser->shouldReceive('isAmendmentDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(false);
+
+    $this->app->instance(DecreeMetaParser::class, $decreeMetaParser);
+
+    $this->mock(DecreeAwardeeImporter::class)
+        ->shouldReceive('import')
+        ->once()
+        ->with(Mockery::on(fn (Decree $decree): bool => $decree->number === '1317/98'))
+        ->andReturn(1);
+
+    livewire(ListDecrees::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.url', $url)
+        ->goToNextWizardStep()
+        ->callMountedAction(['importAwardees' => true])
+        ->assertHasNoFormErrors();
+
+    $this->assertDatabaseHas('decrees', [
+        'number' => '1317/98',
+        'url' => $url,
+        'is_hero' => true,
+        'is_amendment' => false,
+    ]);
+});
+
+it('creates a Rada decree without importing awardees', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/499/2025';
+
+    $decreeMetaParser = Mockery::mock(DecreeMetaParser::class);
+    $decreeMetaParser->shouldReceive('getDecreeNumber')
+        ->once()
+        ->with($url)
+        ->andReturn('499/2025');
+    $decreeMetaParser->shouldReceive('getDecreeDate')
+        ->once()
+        ->with($url)
+        ->andReturn(CarbonImmutable::parse('2025-07-19'));
+    $decreeMetaParser->shouldReceive('isHeroDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(true);
+    $decreeMetaParser->shouldReceive('isAmendmentDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(false);
+
+    $this->app->instance(DecreeMetaParser::class, $decreeMetaParser);
+    $this->mock(DecreeAwardeeImporter::class)->shouldNotReceive('import');
+
+    livewire(ListDecrees::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.url', $url)
+        ->goToNextWizardStep()
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    $this->assertDatabaseHas('decrees', [
+        'number' => '499/2025',
+        'url' => $url,
+        'is_hero' => true,
+        'is_amendment' => false,
+    ]);
+});
+
+it('rolls back Rada decree creation when awardee import fails', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/499/2025';
+
+    $decreeMetaParser = Mockery::mock(DecreeMetaParser::class);
+    $decreeMetaParser->shouldReceive('getDecreeNumber')
+        ->once()
+        ->with($url)
+        ->andReturn('499/2025');
+    $decreeMetaParser->shouldReceive('getDecreeDate')
+        ->once()
+        ->with($url)
+        ->andReturn(CarbonImmutable::parse('2025-07-19'));
+    $decreeMetaParser->shouldReceive('isHeroDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(true);
+    $decreeMetaParser->shouldReceive('isAmendmentDecree')
+        ->once()
+        ->with($url)
+        ->andReturn(false);
+
+    $this->app->instance(DecreeMetaParser::class, $decreeMetaParser);
+
+    $this->mock(DecreeAwardeeImporter::class)
+        ->shouldReceive('import')
+        ->once()
+        ->andThrow(new DecreeParseException('Unable to parse Rada awardees.'));
+
+    livewire(ListDecrees::class)
+        ->mountAction(CreateAction::class)
+        ->set('mountedActions.0.data.url', $url)
+        ->goToNextWizardStep()
+        ->callMountedAction(['importAwardees' => true])
+        ->assertNotified(
+            Notification::make()
+                ->danger()
+                ->title(__('Unable to import awardees and awards'))
+                ->body('Unable to parse Rada awardees.')
+        );
+
+    $this->assertDatabaseMissing('decrees', [
+        'number' => '499/2025',
+    ]);
 });
 
 it('marks a manually created hero decree', function () {
@@ -284,7 +413,119 @@ it('offers the awardee import action for every decree', function () {
 it('offers the manual decrees sync action', function () {
     livewire(ListDecrees::class)
         ->assertActionExists(TestAction::make('syncDecrees'))
-        ->assertActionHasLabel(TestAction::make('syncDecrees'), __('Sync decrees'));
+        ->assertActionHasLabel(TestAction::make('syncDecrees'), __('President of Ukraine website'));
+});
+
+it('offers the Rada decrees sync action', function () {
+    livewire(ListDecrees::class)
+        ->assertActionExists(TestAction::make('syncRadaDecrees'))
+        ->assertActionHasLabel(TestAction::make('syncRadaDecrees'), __('Verkhovna Rada of Ukraine website'));
+});
+
+it('runs Rada decree synchronization from the header action', function () {
+    $this->mock(RadaAwardDecreeSynchronizer::class)
+        ->shouldReceive('sync')
+        ->once()
+        ->with(1998, 2000)
+        ->andReturn([
+            'added' => 2,
+            'awardees' => 174,
+            'skipped' => 0,
+            'noText' => 0,
+            'failedLists' => 0,
+            'failedDownloads' => 0,
+            'zeroAwardees' => 0,
+        ]);
+
+    livewire(ListDecrees::class)
+        ->callAction(TestAction::make('syncRadaDecrees'), [
+            'from' => '1998',
+            'to' => '2000',
+        ])
+        ->assertHasNoFormErrors()
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title(__('Rada synchronization completed'))
+                ->body(__('Rada synchronization statistics: :added, :awardees, :skipped, :noText, :failedLists, :failedDownloads, :zeroAwardees', [
+                    'added' => __('New decrees: :count', ['count' => 2]),
+                    'awardees' => __('Imported awardees: :count', ['count' => 174]),
+                    'skipped' => __('Decrees skipped: :count', ['count' => 0]),
+                    'noText' => __('Decrees without text: :count', ['count' => 0]),
+                    'failedLists' => __('Failed decree searches: :count', ['count' => 0]),
+                    'failedDownloads' => __('Failed decree downloads: :count', ['count' => 0]),
+                    'zeroAwardees' => __('Decrees stored without awardees: :count', ['count' => 0]),
+                ])),
+        );
+});
+
+it('warns about partial Rada synchronization errors', function () {
+    $this->mock(RadaAwardDecreeSynchronizer::class)
+        ->shouldReceive('sync')
+        ->once()
+        ->with(1998, 2000)
+        ->andReturn([
+            'added' => 1,
+            'awardees' => 35,
+            'skipped' => 2,
+            'noText' => 3,
+            'failedLists' => 1,
+            'failedDownloads' => 4,
+            'zeroAwardees' => 1,
+        ]);
+
+    livewire(ListDecrees::class)
+        ->callAction(TestAction::make('syncRadaDecrees'), [
+            'from' => '1998',
+            'to' => '2000',
+        ])
+        ->assertNotified(
+            Notification::make()
+                ->warning()
+                ->title(__('Rada synchronization completed with errors'))
+                ->body(__('Rada synchronization statistics: :added, :awardees, :skipped, :noText, :failedLists, :failedDownloads, :zeroAwardees', [
+                    'added' => __('New decrees: :count', ['count' => 1]),
+                    'awardees' => __('Imported awardees: :count', ['count' => 35]),
+                    'skipped' => __('Decrees skipped: :count', ['count' => 2]),
+                    'noText' => __('Decrees without text: :count', ['count' => 3]),
+                    'failedLists' => __('Failed decree searches: :count', ['count' => 1]),
+                    'failedDownloads' => __('Failed decree downloads: :count', ['count' => 4]),
+                    'zeroAwardees' => __('Decrees stored without awardees: :count', ['count' => 1]),
+                ]))
+        );
+});
+
+it('reports Rada synchronization failure', function () {
+    $this->mock(RadaAwardDecreeSynchronizer::class)
+        ->shouldReceive('sync')
+        ->once()
+        ->with(1998, 2000)
+        ->andThrow(new DecreeParseException('Unable to read every Rada decree list.'));
+
+    livewire(ListDecrees::class)
+        ->callAction(TestAction::make('syncRadaDecrees'), [
+            'from' => '1998',
+            'to' => '2000',
+        ])
+        ->assertNotified(
+            Notification::make()
+                ->danger()
+                ->title(__('Unable to synchronize Rada decrees'))
+                ->body('Unable to read every Rada decree list.')
+        );
+});
+
+it('rejects a reversed Rada synchronization period', function () {
+    $this->mock(RadaAwardDecreeSynchronizer::class)->shouldNotReceive('sync');
+
+    livewire(ListDecrees::class)
+        ->callAction(TestAction::make('syncRadaDecrees'), [
+            'from' => '2000',
+            'to' => '1998',
+        ])
+        ->assertHasFormErrors([
+            'to' => 'gte',
+        ]);
 });
 
 it('runs decree synchronization from the header action', function () {
@@ -380,7 +621,7 @@ it('notifies when the awardees of the decree cannot be imported', function () {
         );
 });
 
-it('offers the president and the parliament archive links as row actions', function () {
+it('offers the stored decree URL as a host-labelled source action', function () {
     $decree = Decree::factory()->create([
         'number' => '875/2026',
         'url' => 'https://www.president.gov.ua/documents/8752025-50123',
@@ -388,12 +629,21 @@ it('offers the president and the parliament archive links as row actions', funct
     livewire(ListDecrees::class)
         ->assertTableColumnDoesNotExist('url')
         ->assertTableColumnDoesNotExist('is_rada_available')
-        ->assertActionExists(TestAction::make('president')->table($decree))
-        ->assertActionHasLabel(TestAction::make('president')->table($decree), 'Указ на сайті Президента України')
-        ->assertActionHasUrl(TestAction::make('president')->table($decree), 'https://www.president.gov.ua/documents/8752025-50123')
-        ->assertActionExists(TestAction::make('rada')->table($decree))
-        ->assertActionHasLabel(TestAction::make('rada')->table($decree), 'Указ на сайті Верховної Ради України')
-        ->assertActionHasUrl(TestAction::make('rada')->table($decree), 'https://zakon.rada.gov.ua/laws/show/875/2026');
+        ->assertActionExists(TestAction::make('source')->table($decree))
+        ->assertActionHasLabel(TestAction::make('source')->table($decree), 'www.president.gov.ua')
+        ->assertActionHasUrl(TestAction::make('source')->table($decree), 'https://www.president.gov.ua/documents/8752025-50123');
+});
+
+it('uses the Rada host and URL for a parliament decree source action', function () {
+    $decree = Decree::factory()->create([
+        'number' => '1317/98',
+        'url' => 'https://zakon.rada.gov.ua/laws/show/1317/98',
+    ]);
+
+    livewire(ListDecrees::class)
+        ->assertActionExists(TestAction::make('source')->table($decree))
+        ->assertActionHasLabel(TestAction::make('source')->table($decree), 'zakon.rada.gov.ua')
+        ->assertActionHasUrl(TestAction::make('source')->table($decree), 'https://zakon.rada.gov.ua/laws/show/1317/98');
 });
 /**
  * Extract the markup of the number cell of the given decree row from the rendered decrees table.
