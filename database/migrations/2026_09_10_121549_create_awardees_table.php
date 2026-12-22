@@ -36,7 +36,7 @@ return new class extends Migration
             // NOCASE and RTRIM. It applies to both the column and its B-tree keys,
             // so the code-point order no longer puts "І..." before "А...".
             $table->string('full_name')->collation('UKRAINIAN_CI');
-            $table->string('full_name_nominative')->nullable();
+            $table->string('full_name_nominative')->nullable()->collation('UKRAINIAN_CI');
             // A decree states the position, the title and the organisation in one
             // phrase, and the parser joins several phrases when the same person is
             // listed more than once, so the column is wider than a name. It keeps
@@ -52,10 +52,11 @@ return new class extends Migration
             $table->timestamps();
 
             // The decree index serves the restriction check of the foreign key and
-            // the relation lookups; the full-name index backs the Ukrainian order
-            // the tables and the cursor pagination compare by.
+            // the relation lookups; the name indexes back Ukrainian ordering,
+            // exact nominative-name lookups and the cursor pagination.
             $table->index('decree_id');
             $table->index('full_name');
+            $table->index('full_name_nominative');
 
             // The lists, the filters and the counters all narrow the awardees down
             // by decree, award and posthumous marker at once.

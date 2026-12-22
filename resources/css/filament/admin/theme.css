@@ -28,3 +28,16 @@
 .right-aligned-section .fi-section-header-content {
     flex: initial;
 }
+
+@media (max-width: 767px) {
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell,
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell .fi-ta-cell-content,
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell .fi-ta-col,
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell .fi-align-center {
+        @apply !text-start !justify-start;
+    }
+
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell-label {
+        display: none;
+    }
+}

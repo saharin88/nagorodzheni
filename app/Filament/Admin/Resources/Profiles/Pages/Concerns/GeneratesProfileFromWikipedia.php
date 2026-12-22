@@ -5,7 +5,7 @@ namespace App\Filament\Admin\Resources\Profiles\Pages\Concerns;
 use App\Contracts\WikipediaProfileGenerator;
 use App\Exceptions\ProfileGenerationException;
 use App\Exceptions\WikipediaArticleFetchException;
-use App\Models\Awardee;
+use App\Models\Profile;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -98,25 +98,13 @@ trait GeneratesProfileFromWikipedia
      */
     private function notifyAwardeeMismatches(WikipediaProfileGenerator $generator, string $abstract): void
     {
-        $selectedIds = $this->data['awardee_ids'] ?? [];
+        $profile = $this->record ?? null;
 
-        if (! is_array($selectedIds)) {
+        if (! $profile instanceof Profile) {
             return;
         }
 
-        $ids = array_values(array_filter(array_map(
-            static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0,
-            $selectedIds,
-        )));
-
-        if ($ids === []) {
-            return;
-        }
-
-        $awardees = Awardee::query()
-            ->with(['award', 'decree'])
-            ->whereKey($ids)
-            ->get();
+        $awardees = $profile->awardees()->with(['award', 'decree'])->get();
 
         $mismatched = [];
 

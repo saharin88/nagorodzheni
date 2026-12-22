@@ -2,8 +2,10 @@
 
 namespace App\Filament\Admin\Resources\Awardees\Schemas;
 
+use App\Filament\Admin\Resources\Profiles\ProfileResource;
 use App\Models\Awardee;
 use App\Models\Profile;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -11,6 +13,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -112,6 +115,19 @@ class AwardeeForm
                                 $record->unsetRelation('profileLink');
                             })
                             ->dehydrated(false)
+                            ->suffixAction(
+                                Action::make('editProfile')
+                                    ->label(__('filament-actions::edit.single.label'))
+                                    ->icon(Heroicon::OutlinedPencilSquare)
+                                    ->tooltip(__('filament-actions::edit.single.label'))
+                                    ->visible(fn (mixed $state): bool => filled($state)
+                                        && Profile::query()->whereKey($state)->exists())
+                                    ->url(fn (mixed $state): ?string => filled($state)
+                                        ? ProfileResource::getUrl('edit', [
+                                            'record' => (int) $state,
+                                        ])
+                                        : null),
+                            )
                             ->helperText(__('Link an existing profile or create it from Wikipedia with the table action.')),
                     ]),
             ])

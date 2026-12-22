@@ -8,6 +8,7 @@ use App\Filament\Admin\Resources\Awardees\Pages\CreateAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\EditAwardee;
 use App\Filament\Admin\Resources\Awardees\Pages\ListAwardees;
 use App\Filament\Admin\Resources\Profiles\ProfileResource;
+use App\Filament\User\Resources\Awardees\AwardeeResource as UserAwardeeResource;
 use App\Jobs\CreateProfilesFromWikipediaJob;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
@@ -19,6 +20,7 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -47,10 +49,54 @@ it('renders the awardees list page', function () {
         ->assertCanSeeTableRecords($awardees);
 });
 
+it('marks awardees that have a profile with a prefix icon', function () {
+    $profile = Profile::factory()->create([
+        'title' => 'Непублікований профіль',
+        'is_published' => false,
+    ]);
+    $withProfile = Awardee::factory()->create(['full_name' => 'Іваненко Іван Іванович']);
+    $withoutProfile = Awardee::factory()->create(['full_name' => 'Петренко Петро Петрович']);
+    $withProfile->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    $column = livewire(ListAwardees::class)
+        ->instance()
+        ->getTable()
+        ->getColumn('full_name');
+
+    expect($column
+        ->record($withProfile)
+        ->getIcon($withProfile->full_name, $withProfile))
+        ->toBe(Heroicon::OutlinedUser)
+        ->and($column
+            ->record($withProfile)
+            ->getTooltip($withProfile->full_name, $withProfile))
+        ->toBe($profile->title)
+        ->and($column
+            ->record($withoutProfile)
+            ->getIcon($withoutProfile->full_name, $withoutProfile))
+        ->toBeNull()
+        ->and($column
+            ->record($withoutProfile)
+            ->getTooltip($withoutProfile->full_name, $withoutProfile))
+        ->toBeNull();
+});
+
 it('offers the nominative names filling action', function () {
     livewire(ListAwardees::class)
         ->assertActionExists(TestAction::make('fillNominativeNames')->table()->bulk())
         ->assertActionHasLabel(TestAction::make('fillNominativeNames')->table()->bulk(), __('Fill nominative names'));
+});
+
+it('offers a link to the awardee public view', function () {
+    $awardee = Awardee::factory()->create();
+
+    livewire(ListAwardees::class)
+        ->assertActionExists(TestAction::make('viewInUserPanel')->table($awardee))
+        ->assertActionHasLabel(TestAction::make('viewInUserPanel')->table($awardee), __('View'))
+        ->assertActionHasUrl(
+            TestAction::make('viewInUserPanel')->table($awardee),
+            UserAwardeeResource::getUrl('view', ['record' => $awardee], panel: 'user'),
+        );
 });
 
 it('offers the profile creation bulk action', function () {
@@ -575,7 +621,8 @@ it('prefills the linked profile on the edit form', function () {
     livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
         ->assertSchemaStateSet([
             'profile_id' => $profile->getKey(),
-        ]);
+        ])
+        ->assertSee(ProfileResource::getUrl('edit', ['record' => $profile]), escape: false);
 });
 it('links the selected profile to the awardee', function () {
     $awardee = Awardee::factory()->create();
@@ -630,6 +677,18 @@ it('unlinks the profile when the selection is cleared', function () {
         'awardee_id' => $awardee->getKey(),
     ]);
 });
+it('offers a link to the awardee public view on the edit page', function () {
+    $awardee = Awardee::factory()->create();
+
+    livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->assertActionExists(TestAction::make('viewInUserPanel'))
+        ->assertActionHasLabel(TestAction::make('viewInUserPanel'), __('View'))
+        ->assertActionHasUrl(
+            TestAction::make('viewInUserPanel'),
+            UserAwardeeResource::getUrl('view', ['record' => $awardee], panel: 'user'),
+        );
+});
+
 it('offers the profile creation from Wikipedia on the awardee page', function () {
     $awardee = Awardee::factory()->create();
 

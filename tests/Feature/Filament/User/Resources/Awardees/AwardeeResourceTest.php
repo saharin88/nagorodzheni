@@ -13,6 +13,7 @@ use App\Models\Decree;
 use App\Models\Profile;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Pagination\CursorPaginator;
 
@@ -34,6 +35,55 @@ it('lists the awardees without any mutation actions', function () {
         ->assertActionDoesNotExist(TestAction::make('delete')->table($awardee))
         ->assertActionDoesNotExist(TestAction::make('changeAward')->table()->bulk())
         ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
+});
+
+it('marks awardees that have a profile with a prefix icon', function () {
+    $profile = Profile::factory()->create();
+    $withProfile = Awardee::factory()->create(['full_name' => 'Іваненко Іван Іванович']);
+    $withoutProfile = Awardee::factory()->create(['full_name' => 'Петренко Петро Петрович']);
+    $withProfile->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    $column = livewire(ListAwardees::class)
+        ->instance()
+        ->getTable()
+        ->getColumn('full_name');
+
+    expect($column
+        ->record($withProfile)
+        ->getIcon($withProfile->full_name, $withProfile))
+        ->toBe(Heroicon::OutlinedUser)
+        ->and($column
+            ->record($withProfile)
+            ->getTooltip($withProfile->full_name, $withProfile))
+        ->toBe($profile->title)
+        ->and($column
+            ->record($withoutProfile)
+            ->getIcon($withoutProfile->full_name, $withoutProfile))
+        ->toBeNull()
+        ->and($column
+            ->record($withoutProfile)
+            ->getTooltip($withoutProfile->full_name, $withoutProfile))
+        ->toBeNull();
+});
+
+it('does not mark awardees with an unpublished profile in the public panel', function () {
+    $profile = Profile::factory()->create(['is_published' => false]);
+    $awardee = Awardee::factory()->create(['full_name' => 'Іваненко Іван Іванович']);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    $column = livewire(ListAwardees::class)
+        ->instance()
+        ->getTable()
+        ->getColumn('full_name');
+
+    expect($column
+        ->record($awardee)
+        ->getIcon($awardee->full_name, $awardee))
+        ->toBeNull()
+        ->and($column
+            ->record($awardee)
+            ->getTooltip($awardee->full_name, $awardee))
+        ->toBeNull();
 });
 
 it('filters the awardees by rank', function () {

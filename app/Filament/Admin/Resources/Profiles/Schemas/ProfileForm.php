@@ -2,24 +2,20 @@
 
 namespace App\Filament\Admin\Resources\Profiles\Schemas;
 
-use App\Contracts\AwardeeSearch as AwardeeSearchContract;
-use App\Models\Awardee;
-use App\Models\AwardeeProfile;
 use App\Models\Profile;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Image;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ProfileForm
 {
@@ -44,33 +40,18 @@ class ProfileForm
                                     ->default(false)
                                     ->inline()
                                     ->columnSpan(3),
-                                Hidden::make('wikipedia_url'),
                                 Textarea::make('bio')
                                     ->label(__('Biography'))
                                     ->rows(10)
                                     ->columnSpanFull()
                                     ->helperText(__('The biography is shown on the public awardee page. It can be generated from a Wikipedia article with the action in the top right corner.')),
-                                Select::make('awardee_ids')
-                                    ->label(__('Awardees'))
-                                    ->multiple()
-                                    ->native(false)
-                                    ->searchable()
+                                TextEntry::make('wikipedia_url')
+                                    ->label(__('Wikipedia article URL'))
                                     ->columnSpanFull()
-                                    ->getSearchResultsUsing(fn (string $search, ?Profile $record): array => self::awardeeSearchOptions($search, $record))
-                                    ->getOptionLabelsUsing(fn (array $values): array => self::awardeeLabels($values))
-                                    ->afterStateHydrated(function (Select $component, ?Profile $record): void {
-                                        $component->state(
-                                            $record?->awardees()
-                                                ->pluck('awardees.id')
-                                                ->map(fn (mixed $id): int => (int) $id)
-                                                ->all() ?? []
-                                        );
-                                    })
-                                    ->saveRelationshipsUsing(function (Profile $record, mixed $state): void {
-                                        self::saveAwardees($record, self::normalizeIds($state));
-                                    })
-                                    ->dehydrated(false)
-                                    ->helperText(__('One profile may be linked to several award records of the same person. An awardee can belong to only one profile.')),
+                                    ->visible(fn (?Profile $record): bool => filled($record?->wikipedia_url))
+                                    ->limit()
+                                    ->url(fn (?string $state): ?string => $state ? Str::sanitizeUrl($state) : null, shouldOpenInNewTab: true),
+                                Hidden::make('wikipedia_url'),
                             ]),
                         Tab::make(__('Photo'))
                             ->columns(12)
@@ -191,138 +172,6 @@ class ProfileForm
         unset($data['photo_mode'], $data['photo_file'], $data['photo_url']);
 
         return $data;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private static function awardeeSearchOptions(string $search, ?Profile $record): array
-    {
-        $awardees = app(AwardeeSearchContract::class)
-            ->searchByName($search, perPage: 50)
-            ->getCollection();
-
-        if ($awardees->isEmpty()) {
-            return [];
-        }
-
-        $ids = $awardees
-            ->pluck('id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->all();
-
-        $linkedElsewhere = AwardeeProfile::query()
-            ->whereIn('awardee_id', $ids)
-            ->when($record !== null, fn (Builder $query): Builder => $query->where('profile_id', '!=', $record->getKey()))
-            ->pluck('awardee_id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->all();
-
-        $options = [];
-
-        foreach ($awardees as $awardee) {
-            if (in_array((int) $awardee->getKey(), $linkedElsewhere, true)) {
-                continue;
-            }
-
-            $options[(int) $awardee->getKey()] = self::awardeeLabel($awardee);
-        }
-
-        return $options;
-    }
-
-    /**
-     * @param  array<int|string, mixed>  $values
-     * @return array<int, string>
-     */
-    private static function awardeeLabels(array $values): array
-    {
-        $ids = self::normalizeIds($values);
-
-        if ($ids === []) {
-            return [];
-        }
-
-        $awardees = Awardee::query()
-            ->with(['award:id,name', 'decree:id,number'])
-            ->whereKey($ids)
-            ->get();
-
-        $labels = [];
-
-        foreach ($awardees as $awardee) {
-            $labels[(int) $awardee->getKey()] = self::awardeeLabel($awardee);
-        }
-
-        return $labels;
-    }
-
-    private static function awardeeLabel(Awardee $awardee): string
-    {
-        $name = $awardee->full_name_nominative ?: $awardee->full_name;
-
-        return $name.' — '.$awardee->award->name.', '.$awardee->decree->number;
-    }
-
-    /**
-     * Write the selected awardees into the pivot of the profile.
-     *
-     * @param  list<int>  $awardeeIds
-     */
-    private static function saveAwardees(Profile $profile, array $awardeeIds): void
-    {
-        DB::transaction(function () use ($profile, $awardeeIds): void {
-            AwardeeProfile::query()
-                ->where('profile_id', $profile->getKey())
-                ->when($awardeeIds !== [], fn (Builder $query): Builder => $query->whereNotIn('awardee_id', $awardeeIds))
-                ->delete();
-
-            if ($awardeeIds === []) {
-                return;
-            }
-
-            $availableIds = Awardee::query()
-                ->whereKey($awardeeIds)
-                ->whereDoesntHave('profileLink', fn (Builder $query): Builder => $query->where('profile_id', '!=', $profile->getKey()))
-                ->pluck('id')
-                ->map(fn (mixed $id): int => (int) $id)
-                ->all();
-
-            if ($availableIds === []) {
-                return;
-            }
-
-            $rows = array_map(fn (int $awardeeId): array => [
-                'awardee_id' => $awardeeId,
-                'profile_id' => (int) $profile->getKey(),
-            ], $availableIds);
-
-            AwardeeProfile::query()->upsert($rows, ['awardee_id'], ['profile_id']);
-        });
-    }
-
-    /**
-     * @return list<int>
-     */
-    private static function normalizeIds(mixed $values): array
-    {
-        if (! is_array($values)) {
-            return [];
-        }
-
-        $ids = array_map(static function (mixed $value): int {
-            if (is_int($value)) {
-                return $value;
-            }
-
-            if (is_string($value) && preg_match('/^\d+$/', $value) === 1) {
-                return (int) $value;
-            }
-
-            return 0;
-        }, $values);
-
-        return array_values(array_unique(array_filter($ids, fn (int $id): bool => $id > 0)));
     }
 
     private static function normalizePath(mixed $state): ?string

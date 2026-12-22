@@ -37,6 +37,7 @@ class UserPanelProvider extends PanelProvider
     public function panel(Panel $panel): Panel
     {
         return $panel
+            ->globalSearchDebounce('750ms')
             ->spa()
             ->id('user')
             ->default()

@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Decrees\RelationManagers;
 
+use App\Filament\Concerns\MarksAwardeesWithProfiles;
 use App\Filament\Concerns\RecoversFromStaleCursor;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\AwardResource;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AwardeesRelationManager extends RelationManager
 {
+    use MarksAwardeesWithProfiles;
     use RecoversFromStaleCursor;
     use RestrictsFileUploadsToSchemaComponents;
 
@@ -45,6 +47,7 @@ class AwardeesRelationManager extends RelationManager
         $hasPosthumousAwardees = $this->hasPosthumousAwardees();
 
         return $table
+            ->stackedOnMobile()
             ->paginated([5, 10, 20])
             ->defaultPaginationPageOption(10)
             ->paginationMode(PaginationMode::Cursor)
@@ -53,7 +56,7 @@ class AwardeesRelationManager extends RelationManager
             ->recordTitleAttribute('full_name')
             ->defaultSort('full_name')
             ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl('view', ['record' => $record]))
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('award'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['award', 'profile']))
             ->columns([
                 TextColumn::make('rank')
                     ->label(__('Rank'))
@@ -64,10 +67,12 @@ class AwardeesRelationManager extends RelationManager
                     ->sortable()
                     ->placeholder('—')
                     ->toggleable(),
-                TextColumn::make('full_name')
-                    ->label(__('Awardee full name'))
-                    ->searchable()
-                    ->sortable(),
+                self::markWithProfile(
+                    TextColumn::make('full_name')
+                        ->label(__('Awardee full name'))
+                        ->searchable()
+                        ->sortable(),
+                ),
                 TextColumn::make('full_name_nominative')
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')

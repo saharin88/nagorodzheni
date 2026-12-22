@@ -19,6 +19,7 @@ class AwardsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->lazyLoaded()
             ->paginated([5, 10, 20])
             ->defaultPaginationPageOption(10)

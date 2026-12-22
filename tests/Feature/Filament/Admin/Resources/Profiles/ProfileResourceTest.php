@@ -5,6 +5,9 @@ use App\Ai\Agents\ArticleIdentityClassifier;
 use App\Filament\Admin\Resources\Profiles\Pages\CreateProfile;
 use App\Filament\Admin\Resources\Profiles\Pages\EditProfile;
 use App\Filament\Admin\Resources\Profiles\Pages\ListProfiles;
+use App\Filament\Admin\Resources\Profiles\ProfileResource;
+use App\Filament\Admin\Resources\Profiles\RelationManagers\AwardeesRelationManager;
+use App\Filament\User\Resources\Awardees\AwardeeResource as UserAwardeeResource;
 use App\Models\Awardee;
 use App\Models\Profile;
 use App\Models\User;
@@ -32,9 +35,7 @@ it('renders the profiles list page', function () {
         ->assertCanSeeTableRecords([$profile]);
 });
 
-it('creates a profile with an external photo and linked awardees', function () {
-    $awardee = Awardee::factory()->create();
-
+it('creates a profile with an external photo', function () {
     livewire(CreateProfile::class)
         ->fillForm([
             'title' => 'Шевченко Тарас Григорович',
@@ -42,7 +43,6 @@ it('creates a profile with an external photo and linked awardees', function () {
             'photo_mode' => 'url',
             'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
             'bio' => 'Тарас Шевченко — український поет.',
-            'awardee_ids' => [$awardee->getKey()],
         ])
         ->call('create')
         ->assertHasNoFormErrors();
@@ -52,8 +52,20 @@ it('creates a profile with an external photo and linked awardees', function () {
     expect($profile->title)->toBe('Шевченко Тарас Григорович')
         ->and($profile->is_published)->toBeTrue()
         ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/example.jpg')
-        ->and($profile->bio)->toBe('Тарас Шевченко — український поет.')
-        ->and($awardee->fresh()->profile?->is($profile))->toBeTrue();
+        ->and($profile->bio)->toBe('Тарас Шевченко — український поет.');
+});
+
+it('creates a profile and closes to the profiles list', function () {
+    livewire(CreateProfile::class)
+        ->fillForm([
+            'title' => 'Шевченко Тарас Григорович',
+            'bio' => 'Тарас Шевченко — український поет.',
+        ])
+        ->call('createAndClose')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(ProfileResource::getUrl('index'));
+
+    expect(Profile::query()->where('title', 'Шевченко Тарас Григорович')->exists())->toBeTrue();
 });
 
 it('stores an uploaded photo on the public disk', function () {
@@ -84,20 +96,16 @@ it('validates the profile title', function () {
         ->assertHasFormErrors(['title' => 'required']);
 });
 
-it('prefills the form with the linked awardees and the external photo', function () {
+it('prefills the form with the external photo', function () {
     $profile = Profile::factory()->create([
         'title' => 'Шевченко Тарас Григорович',
         'photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
     ]);
-    $awardee = Awardee::factory()->create();
-    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
-
     livewire(EditProfile::class, ['record' => $profile->getKey()])
         ->assertSchemaStateSet([
             'title' => 'Шевченко Тарас Григорович',
             'photo_mode' => 'url',
             'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
-            'awardee_ids' => [$awardee->getKey()],
         ])
         ->assertSee('https://upload.wikimedia.org/wikipedia/commons/example.jpg', escape: false);
 });
@@ -134,6 +142,40 @@ it('keeps the stored photo when the profile is saved without changing the photo'
         ->and($profile->photo)->toBe('profile-photos/example.jpg');
 });
 
+it('saves a profile and closes to the profiles list', function () {
+    $profile = Profile::factory()->create(['title' => 'Старий заголовок']);
+
+    livewire(EditProfile::class, ['record' => $profile->getKey()])
+        ->fillForm(['title' => 'Новий заголовок'])
+        ->call('saveAndClose')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(ProfileResource::getUrl('index'));
+
+    expect($profile->refresh()->title)->toBe('Новий заголовок');
+});
+
+it('preserves the profile table filter when saving and closing', function () {
+    $profileWithoutPhoto = Profile::factory()->create(['photo' => null]);
+    $profileWithPhoto = Profile::factory()->create([
+        'photo' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
+    ]);
+
+    livewire(ListProfiles::class)
+        ->filterTable('has_photo', false)
+        ->assertCanSeeTableRecords([$profileWithoutPhoto])
+        ->assertCanNotSeeTableRecords([$profileWithPhoto]);
+
+    livewire(EditProfile::class, ['record' => $profileWithoutPhoto->getKey()])
+        ->fillForm(['title' => 'Збережений заголовок'])
+        ->call('saveAndClose')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(ProfileResource::getUrl('index'));
+
+    livewire(ListProfiles::class)
+        ->assertCanSeeTableRecords([$profileWithoutPhoto])
+        ->assertCanNotSeeTableRecords([$profileWithPhoto]);
+});
+
 it('updates a profile and clears the photo when the link is removed', function () {
     $profile = Profile::factory()->create([
         'title' => 'Старий заголовок',
@@ -158,33 +200,67 @@ it('updates a profile and clears the photo when the link is removed', function (
         ->and($profile->photo)->toBeNull();
 });
 
-it('unlinks an awardee removed from the profile', function () {
+it('offers a link to the awardee public view in the profile manager', function () {
     $profile = Profile::factory()->create();
     $awardee = Awardee::factory()->create();
     $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
 
-    livewire(EditProfile::class, ['record' => $profile->getKey()])
-        ->fillForm(['awardee_ids' => []])
-        ->call('save')
-        ->assertHasNoFormErrors();
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $profile,
+        'pageClass' => EditProfile::class,
+    ])
+        ->assertActionExists(TestAction::make('viewInUserPanel')->table($awardee))
+        ->assertActionHasUrl(
+            TestAction::make('viewInUserPanel')->table($awardee),
+            UserAwardeeResource::getUrl('view', ['record' => $awardee], panel: 'user'),
+        );
+});
+
+it('detaches an awardee from the profile manager', function () {
+    $profile = Profile::factory()->create();
+    $awardee = Awardee::factory()->create();
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $profile,
+        'pageClass' => EditProfile::class,
+    ])
+        ->callAction(TestAction::make('detach')->table($awardee))
+        ->assertNotified();
 
     expect($awardee->fresh()->profile)->toBeNull();
 });
 
-it('skips an awardee that is already linked to another profile', function () {
+it('attaches an awardee from the profile manager', function () {
+    $profile = Profile::factory()->create();
+    $awardee = Awardee::factory()->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $profile,
+        'pageClass' => EditProfile::class,
+    ])
+        ->callAction(TestAction::make('attach')->table(), data: [
+            'recordId' => [$awardee->getKey()],
+        ])
+        ->assertNotified();
+
+    expect($awardee->fresh()->profile?->is($profile))->toBeTrue();
+});
+
+it('does not offer an awardee that is already linked to another profile', function () {
     $otherProfile = Profile::factory()->create();
     $awardee = Awardee::factory()->create();
     $awardee->profileLink()->create(['profile_id' => $otherProfile->getKey()]);
 
     $profile = Profile::factory()->create();
 
-    livewire(EditProfile::class, ['record' => $profile->getKey()])
-        ->fillForm(['awardee_ids' => [$awardee->getKey()]])
-        ->call('save')
-        ->assertHasNoFormErrors();
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $profile,
+        'pageClass' => EditProfile::class,
+    ])
+        ->assertCanNotSeeTableRecords([$awardee]);
 
-    expect($awardee->fresh()->profile?->is($otherProfile))->toBeTrue()
-        ->and($profile->awardees()->count())->toBe(0);
+    expect($awardee->fresh()->profile?->is($otherProfile))->toBeTrue();
 });
 
 it('fills the form with the biography generated from Wikipedia without saving', function () {
@@ -276,17 +352,18 @@ it('reports an article that could not be loaded and keeps the modal open', funct
 });
 
 it('warns when the generated biography looks like another person', function () {
+    $profile = Profile::factory()->create();
     $awardee = Awardee::factory()->create([
         'full_name' => 'Іваненко Іван Іванович',
         'full_name_nominative' => 'Іваненко Іван Іванович',
     ]);
+    $awardee->profileLink()->create(['profile_id' => $profile->getKey()]);
 
     fakeWikipediaArticle('Іваненко Іван Іванович', 'Іваненко Іван Іванович — український футболіст.');
     ArticleAbstractWriter::fake([['abstract' => 'Іван Іваненко — український футболіст.']]);
     ArticleIdentityClassifier::fake([['matches' => false, 'reason' => 'Інша сфера діяльності.']]);
 
-    livewire(CreateProfile::class)
-        ->fillForm(['awardee_ids' => [$awardee->getKey()]])
+    livewire(EditProfile::class, ['record' => $profile->getKey()])
         ->callAction(TestAction::make('generateFromWikipedia'), data: [
             'wiki_title' => 'Іваненко Іван Іванович',
         ])
@@ -307,6 +384,40 @@ it('deletes a profile from the table action', function () {
         ->callAction(TestAction::make('delete')->table($profile));
 
     expect(Profile::query()->whereKey($profile->getKey())->exists())->toBeFalse();
+});
+
+it('publishes the selected profiles in bulk', function () {
+    $profiles = Profile::factory()->count(2)->create(['is_published' => false]);
+
+    livewire(ListProfiles::class)
+        ->assertActionExists(TestAction::make('publishProfiles')->table()->bulk())
+        ->assertActionHasLabel(TestAction::make('publishProfiles')->table()->bulk(), __('Publish'))
+        ->selectTableRecords($profiles)
+        ->callAction(TestAction::make('publishProfiles')->table()->bulk())
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title(__('Profiles published')),
+        );
+
+    expect($profiles->every(fn (Profile $profile): bool => $profile->refresh()->is_published))->toBeTrue();
+});
+
+it('unpublishes the selected profiles in bulk', function () {
+    $profiles = Profile::factory()->count(2)->create(['is_published' => true]);
+
+    livewire(ListProfiles::class)
+        ->assertActionExists(TestAction::make('unpublishProfiles')->table()->bulk())
+        ->assertActionHasLabel(TestAction::make('unpublishProfiles')->table()->bulk(), __('Unpublish'))
+        ->selectTableRecords($profiles)
+        ->callAction(TestAction::make('unpublishProfiles')->table()->bulk())
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title(__('Profiles unpublished')),
+        );
+
+    expect($profiles->every(fn (Profile $profile): bool => ! $profile->refresh()->is_published))->toBeTrue();
 });
 
 it('filters profiles without an image', function () {

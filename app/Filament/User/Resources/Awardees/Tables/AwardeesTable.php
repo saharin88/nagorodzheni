@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Awardees\Tables;
 
+use App\Filament\Concerns\MarksAwardeesWithProfiles;
 use App\Filament\Concerns\SortsAwardeesByDecreeDate;
 use App\Filament\Tables\Filters\AwardeeRankFilter;
 use App\Filament\Tables\Filters\AwardTypeFilter;
@@ -19,11 +20,14 @@ use Illuminate\Database\Eloquent\Builder;
 
 class AwardeesTable
 {
+    use MarksAwardeesWithProfiles;
     use SortsAwardeesByDecreeDate;
 
     public static function configure(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
+            ->splitSearchTerms(false)
             ->lazyLoaded()
             ->paginated([5, 10, 20])
             ->defaultPaginationPageOption(10)
@@ -41,10 +45,12 @@ class AwardeesTable
                     ->sortable()
                     ->placeholder('—')
                     ->toggleable(),
-                TextColumn::make('full_name')
-                    ->label(__('Awardee full name'))
-                    ->searchable()
-                    ->sortable(),
+                self::markWithProfile(
+                    TextColumn::make('full_name')
+                        ->label(__('Awardee full name'))
+                        ->searchable()
+                        ->sortable()
+                ),
                 TextColumn::make('full_name_nominative')
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')

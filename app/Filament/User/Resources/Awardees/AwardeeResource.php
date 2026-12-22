@@ -27,6 +27,8 @@ class AwardeeResource extends Resource
 
     protected static ?string $slug = 'nahorodzheno';
 
+    protected static ?bool $shouldSplitGlobalSearchTerms = false;
+
     public static function getNavigationLabel(): string
     {
         return __('Awardees');

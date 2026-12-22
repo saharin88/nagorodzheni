@@ -5,10 +5,12 @@ namespace App\Filament\Admin\Resources\Awardees\Tables;
 use App\Filament\Admin\Resources\Awardees\Actions\CreateProfileFromWikipediaAction;
 use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\Admin\Resources\Profiles\ProfileResource;
+use App\Filament\Concerns\MarksAwardeesWithProfiles;
 use App\Filament\Concerns\SortsAwardeesByDecreeDate;
 use App\Filament\Tables\Filters\AwardeeRankFilter;
 use App\Filament\Tables\Filters\AwardTypeFilter;
 use App\Filament\Tables\Filters\DecreeYearFilter;
+use App\Filament\User\Resources\Awardees\AwardeeResource as UserAwardeeResource;
 use App\Jobs\CreateProfilesFromWikipediaJob;
 use App\Jobs\InflectAwardeeNamesJob;
 use App\Models\Award;
@@ -35,6 +37,7 @@ use Illuminate\Support\Collection;
 
 class AwardeesTable
 {
+    use MarksAwardeesWithProfiles;
     use SortsAwardeesByDecreeDate;
 
     private const int PROFILE_CHUNK_SIZE = 10;
@@ -60,10 +63,13 @@ class AwardeesTable
                     ->sortable()
                     ->placeholder('—')
                     ->toggleable(),
-                TextColumn::make('full_name')
-                    ->label(__('Awardee full name'))
-                    ->searchable()
-                    ->sortable(),
+                self::markWithProfile(
+                    TextColumn::make('full_name')
+                        ->label(__('Awardee full name'))
+                        ->searchable()
+                        ->sortable(),
+                    showUnpublishedProfiles: true,
+                ),
                 TextColumn::make('full_name_nominative')
                     ->label(__('Awardee full name (nominative case)'))
                     ->placeholder('—')
@@ -148,6 +154,14 @@ class AwardeesTable
             ->recordActions([
                 ActionGroup::make([
                     CreateProfileFromWikipediaAction::make(),
+                    Action::make('viewInUserPanel')
+                        ->label(__('View'))
+                        ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                        ->url(fn (Awardee $record): string => UserAwardeeResource::getUrl(
+                            'view',
+                            ['record' => $record],
+                            panel: 'user',
+                        ), shouldOpenInNewTab: true),
                     Action::make('editProfile')
                         ->label(__('Edit profile'))
                         ->icon(Heroicon::OutlinedBookOpen)

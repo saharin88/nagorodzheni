@@ -302,5 +302,20 @@
     "awardee #:id": "нагороджений #:id",
     "Read full article on Wikipedia": "Читати повну статтю у Вікіпедії",
     "Published": "Опубліковано",
-    "Main information": "Основна інформація"
+    "View": "Переглянути",
+    "View in user panel": "Переглянути у користувацькій панелі",
+    "View public awardee page": "Переглянути публічну сторінку нагородженого",
+    "Published profiles are displayed in the user panel.": "Опубліковані профілі відображаються в користувацькій панелі.",
+    "Publish": "Опублікувати",
+    "Unpublish": "Зняти з публікації",
+    "Publish profiles": "Опублікувати профілі",
+    "Publish the selected profiles?": "Опублікувати вибрані профілі?",
+    "Unpublish profiles": "Зняти профілі з публікації",
+    "Unpublish the selected profiles?": "Зняти вибрані профілі з публікації?",
+    "Profiles published": "Профілі опубліковано",
+    "Profiles unpublished": "Профілі знято з публікації",
+    "Main information": "Основна інформація",
+    "Save and close": "Зберегти та закрити",
+    "Wikipedia article URL": "URL статті у Вікіпедії",
+    "Wikipedia": "Вікіпедія"
 }

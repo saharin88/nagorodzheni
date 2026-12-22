@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Profiles\Tables;
 
 use App\Models\Profile;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -10,6 +11,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
@@ -23,6 +25,7 @@ class ProfilesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->persistInSession()
             ->paginated([5, 10, 25, 50])
             ->defaultPaginationPageOption(25)
             ->defaultSort('title')
@@ -81,6 +84,11 @@ class ProfilesTable
             ])
             ->recordActions([
                 ActionGroup::make([
+                    Action::make('wikipedia_url')
+                        ->label(__('Wikipedia'))
+                        ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                        ->url(fn (Profile $record): ?string => filled($record->wikipedia_url) ? $record->wikipedia_url : null, shouldOpenInNewTab: true)
+                        ->visible(fn (Profile $record): bool => filled($record->wikipedia_url)),
                     EditAction::make(),
                     DeleteAction::make(),
                 ]),
@@ -89,6 +97,10 @@ class ProfilesTable
                 BulkActionGroup::make([
                     BulkAction::make('publishProfiles')
                         ->label(__('Publish'))
+                        ->requiresConfirmation()
+                        ->modalHeading(__('Publish profiles'))
+                        ->modalDescription(__('Publish the selected profiles?'))
+                        ->modalSubmitActionLabel(__('Publish'))
                         ->deselectRecordsAfterCompletion()
                         ->action(function (Collection $records): void {
                             $records->each(fn (Profile $record) => $record->update(['is_published' => true]));
@@ -100,6 +112,10 @@ class ProfilesTable
                         }),
                     BulkAction::make('unpublishProfiles')
                         ->label(__('Unpublish'))
+                        ->requiresConfirmation()
+                        ->modalHeading(__('Unpublish profiles'))
+                        ->modalDescription(__('Unpublish the selected profiles?'))
+                        ->modalSubmitActionLabel(__('Unpublish'))
                         ->deselectRecordsAfterCompletion()
                         ->action(function (Collection $records): void {
                             $records->each(fn (Profile $record) => $record->update(['is_published' => false]));

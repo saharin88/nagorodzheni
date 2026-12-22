@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Awardees\RelationManagers;
 
+use App\Filament\Concerns\MarksAwardeesWithProfiles;
 use App\Filament\Concerns\SortsAwardeesByDecreeDate;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awardees\Pages\ViewAwardee;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class NamesakesRelationManager extends RelationManager
 {
+    use MarksAwardeesWithProfiles;
     use RestrictsFileUploadsToSchemaComponents;
     use SortsAwardeesByDecreeDate;
 
@@ -44,6 +46,7 @@ class NamesakesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->paginated([5, 10, 20])
             ->defaultPaginationPageOption(10)
             ->paginationMode(PaginationMode::Cursor)
@@ -57,7 +60,7 @@ class NamesakesRelationManager extends RelationManager
             // because the decree date sort joins the decrees table into the query.
             ->defaultSort('awardees.id')
             ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl('view', ['record' => $record]))
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['award', 'decree']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['award', 'decree', 'profile']))
             ->columns([
                 TextColumn::make('rank')
                     ->label(__('Rank'))
@@ -68,9 +71,11 @@ class NamesakesRelationManager extends RelationManager
                     ->placeholder('—'),
                 // Every row carries the name of the page, shown so that the table
                 // reads as the awards of that name instead of a list of ranks.
-                TextColumn::make('full_name')
-                    ->label(__('Awardee full name'))
-                    ->toggleable(),
+                self::markWithProfile(
+                    TextColumn::make('full_name')
+                        ->label(__('Awardee full name'))
+                        ->toggleable(),
+                ),
                 TextColumn::make('award.name')
                     ->label(__('Award'))
                     ->placeholder('—')

@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Profiles;
 use App\Filament\Admin\Resources\Profiles\Pages\CreateProfile;
 use App\Filament\Admin\Resources\Profiles\Pages\EditProfile;
 use App\Filament\Admin\Resources\Profiles\Pages\ListProfiles;
+use App\Filament\Admin\Resources\Profiles\RelationManagers\AwardeesRelationManager;
 use App\Filament\Admin\Resources\Profiles\Schemas\ProfileForm;
 use App\Filament\Admin\Resources\Profiles\Tables\ProfilesTable;
 use App\Models\Profile;
@@ -43,6 +44,13 @@ class ProfileResource extends Resource
     public static function table(Table $table): Table
     {
         return ProfilesTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            AwardeesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

@@ -18,7 +18,7 @@ return new class extends Migration
     {
         Schema::create('profiles', function (Blueprint $table) {
             $table->id();
-            $table->string('title');
+            $table->string('title')->collation('UKRAINIAN_CI');
             $table->text('bio')->nullable();
             // Either a URL of an external image or a path on the public disk.
             $table->string('photo', 2048)->nullable();
@@ -26,6 +26,8 @@ return new class extends Migration
             $table->string('wikipedia_url', 2048)->nullable();
             $table->boolean('is_published')->default(false);
             $table->timestamps();
+
+            $table->index('title');
         });
 
         Schema::create('awardee_profile', function (Blueprint $table) {

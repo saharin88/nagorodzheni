@@ -92,6 +92,7 @@ final class CreateProfileFromWikipediaAction
                         'bio' => $draft->bio,
                         'photo' => $draft->photoUrl,
                         'wikipedia_url' => $draft->wikipediaUrl,
+                        'is_published' => true,
                     ]);
 
                     $record->profileLink()->updateOrCreate([], [
