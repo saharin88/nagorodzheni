@@ -292,6 +292,55 @@ it('does not offer an awardee that is already linked to another profile', functi
     expect($awardee->fresh()->profile?->is($otherProfile))->toBeTrue();
 });
 
+it('offers the profile merging bulk action', function () {
+    livewire(ListProfiles::class)
+        ->assertActionExists(TestAction::make('mergeProfiles')->table()->bulk())
+        ->assertActionHasLabel(TestAction::make('mergeProfiles')->table()->bulk(), 'Об\'єднати профілі');
+});
+
+it('merges selected profiles into the one with the most award records', function () {
+    $primaryProfile = Profile::factory()->create(['title' => 'Шевченко Тарас Григорович']);
+    $duplicateProfile = Profile::factory()->create(['title' => 'Шевченко Т. Г.']);
+
+    $primaryAwardees = Awardee::factory()->count(2)->create();
+    $duplicateAwardee = Awardee::factory()->create();
+
+    foreach ($primaryAwardees as $awardee) {
+        $awardee->profileLink()->create(['profile_id' => $primaryProfile->getKey()]);
+    }
+    $duplicateAwardee->profileLink()->create(['profile_id' => $duplicateProfile->getKey()]);
+
+    livewire(ListProfiles::class)
+        ->selectTableRecords([$duplicateProfile, $primaryProfile])
+        ->callAction(TestAction::make('mergeProfiles')->table()->bulk())
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title('Профілі об\'єднано')
+                ->body('Записи нагороджених прив\'язано до «Шевченко Тарас Григорович». Видалено профілів: 1'),
+        );
+
+    expect($duplicateAwardee->refresh()->profile?->is($primaryProfile))->toBeTrue()
+        ->and(Profile::query()->whereKey($duplicateProfile->getKey())->exists())->toBeFalse()
+        ->and(Profile::query()->whereKey($primaryProfile->getKey())->exists())->toBeTrue();
+});
+
+it('refuses to merge a single selected profile', function () {
+    $profile = Profile::factory()->create();
+
+    livewire(ListProfiles::class)
+        ->selectTableRecords([$profile])
+        ->callAction(TestAction::make('mergeProfiles')->table()->bulk())
+        ->assertNotified(
+            Notification::make()
+                ->danger()
+                ->title('Не вдалося об\'єднати профілі')
+                ->body('Виберіть щонайменше два профілі для об\'єднання.'),
+        );
+
+    expect(Profile::query()->whereKey($profile->getKey())->exists())->toBeTrue();
+});
+
 it('fills the form with the biography generated from Wikipedia without saving', function () {
     fakeWikipediaArticle(
         'Шевченко Тарас Григорович',

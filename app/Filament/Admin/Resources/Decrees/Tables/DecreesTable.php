@@ -15,7 +15,6 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\IconSize;
@@ -150,7 +149,6 @@ class DecreesTable
                     ->native(false),
             ])
             ->recordActions([
-                ViewAction::make(),
                 Action::make('source')
                     ->label(fn (Decree $record): string => Uri::of($record->url)->host())
                     ->url(fn (Decree $record): string => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)

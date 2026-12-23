@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Profiles\Tables;
 
+use App\Contracts\ProfileMerger;
 use App\Models\Profile;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -20,6 +21,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 class ProfilesTable
 {
@@ -103,6 +105,36 @@ class ProfilesTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('mergeProfiles')
+                        ->label(__('Merge profiles'))
+                        ->icon(Heroicon::OutlinedArrowsPointingIn)
+                        ->requiresConfirmation()
+                        ->modalHeading(__('Merge profiles'))
+                        ->modalDescription(__('The award records of the selected profiles are linked to the profile with the most award records. The other selected profiles are deleted.'))
+                        ->modalSubmitActionLabel(__('Merge'))
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records, ProfileMerger $profileMerger): void {
+                            try {
+                                $primaryProfile = $profileMerger->merge($records);
+                            } catch (InvalidArgumentException $exception) {
+                                Notification::make()
+                                    ->danger()
+                                    ->title(__('Unable to merge profiles'))
+                                    ->body($exception->getMessage())
+                                    ->send();
+
+                                return;
+                            }
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('Profiles merged'))
+                                ->body(__('The award records are linked to ":profile" now. Deleted profiles: :count', [
+                                    'profile' => $primaryProfile->title,
+                                    'count' => $records->count() - 1,
+                                ]))
+                                ->send();
+                        }),
                     BulkAction::make('publishProfiles')
                         ->label(__('Publish'))
                         ->requiresConfirmation()

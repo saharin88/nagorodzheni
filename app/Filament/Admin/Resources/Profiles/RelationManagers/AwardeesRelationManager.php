@@ -45,6 +45,8 @@ class AwardeesRelationManager extends RelationManager
                     ->label(__('Rank'))
                     ->searchable()
                     ->sortable()
+                    ->limit(50)
+                    ->tooltip(fn (?string $state): ?string => filled($state) ? $state : null)
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('award.name')
