@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Decrees\Tables;
 use App\Exceptions\AwardeeNameInflectionException;
 use App\Exceptions\DecreeParseException;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\Tables\Filters\AwardTypeFilter;
 use App\Filament\Tables\Filters\DecreeYearFilter;
 use App\Models\Decree;
@@ -14,6 +15,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\IconSize;
@@ -34,6 +36,10 @@ class DecreesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(fn (Decree $record): string => DecreeResource::getUrl(
+                'view',
+                ['record' => $record],
+            ))
             ->searchPlaceholder(__('Decree number'))
             ->defaultSort('date', 'desc')
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
@@ -144,6 +150,7 @@ class DecreesTable
                     ->native(false),
             ])
             ->recordActions([
+                ViewAction::make(),
                 Action::make('source')
                     ->label(fn (Decree $record): string => Uri::of($record->url)->host())
                     ->url(fn (Decree $record): string => Str::sanitizeUrl($record->url), shouldOpenInNewTab: true)

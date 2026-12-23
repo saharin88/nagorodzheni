@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\Awards\AwardResource;
 use App\Filament\Admin\Resources\Awards\Pages\CreateAward;
 use App\Filament\Admin\Resources\Awards\Pages\EditAward;
 use App\Filament\Admin\Resources\Awards\Pages\ListAwards;
+use App\Filament\Admin\Resources\Awards\RelationManagers\AwardeesRelationManager;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\User;
@@ -55,6 +56,38 @@ it('shows the create page heading in the correct grammatical case', function () 
     $this->get(AwardResource::getUrl('create'))
         ->assertOk()
         ->assertSee('Додати нагороду');
+});
+
+it('shows awardees in the award edit relation manager', function () {
+    $award = Award::factory()->create();
+    $linkedAwardee = Awardee::factory()->for($award, 'award')->create(['full_name' => 'Іваненко Іван Іванович']);
+    Awardee::factory()->create(['full_name' => 'Петренко Петро Петрович']);
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $award,
+        'pageClass' => EditAward::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords([$linkedAwardee])
+        ->assertTableFilterExists('decree_year')
+        ->assertTableFilterExists('is_posthumous');
+
+    $filters = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $award,
+        'pageClass' => EditAward::class,
+    ])->instance()->getTable()->getFilters();
+
+    expect(array_values(array_map(
+        fn (mixed $filter): string => $filter->getName(),
+        $filters,
+    )))->toBe([
+        'decree_year',
+        'is_posthumous',
+    ]);
+});
+
+it('registers the awardees relation manager', function () {
+    expect(AwardResource::getRelations())->toContain(AwardeesRelationManager::class);
 });
 
 it('creates an award without a description', function () {

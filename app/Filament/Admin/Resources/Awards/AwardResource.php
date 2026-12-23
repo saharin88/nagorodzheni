@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Awards;
 use App\Filament\Admin\Resources\Awards\Pages\CreateAward;
 use App\Filament\Admin\Resources\Awards\Pages\EditAward;
 use App\Filament\Admin\Resources\Awards\Pages\ListAwards;
+use App\Filament\Admin\Resources\Awards\RelationManagers\AwardeesRelationManager;
 use App\Filament\Admin\Resources\Awards\Schemas\AwardForm;
 use App\Filament\Admin\Resources\Awards\Tables\AwardsTable;
 use App\Filament\Traits\HasFilterableUrls;
@@ -53,7 +54,7 @@ class AwardResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            AwardeesRelationManager::class,
         ];
     }
 

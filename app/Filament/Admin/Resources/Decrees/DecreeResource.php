@@ -3,7 +3,10 @@
 namespace App\Filament\Admin\Resources\Decrees;
 
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
+use App\Filament\Admin\Resources\Decrees\Pages\ViewDecree;
+use App\Filament\Admin\Resources\Decrees\RelationManagers\AwardeesRelationManager;
 use App\Filament\Admin\Resources\Decrees\Schemas\DecreeForm;
+use App\Filament\Admin\Resources\Decrees\Schemas\DecreeInfolist;
 use App\Filament\Admin\Resources\Decrees\Tables\DecreesTable;
 use App\Filament\Traits\HasFilterableUrls;
 use App\Models\Decree;
@@ -43,6 +46,11 @@ class DecreeResource extends Resource
         return DecreeForm::configure($schema);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return DecreeInfolist::configure($schema);
+    }
+
     public static function table(Table $table): Table
     {
         return DecreesTable::configure($table);
@@ -73,7 +81,7 @@ class DecreeResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            AwardeesRelationManager::class,
         ];
     }
 
@@ -81,6 +89,7 @@ class DecreeResource extends Resource
     {
         return [
             'index' => ListDecrees::route('/'),
+            'view' => ViewDecree::route('/{record}'),
         ];
     }
 }

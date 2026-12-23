@@ -6,7 +6,10 @@ use App\Contracts\DecreeMetaParser;
 use App\Contracts\RadaAwardDecreeSynchronizer;
 use App\Enums\AwardType;
 use App\Exceptions\DecreeParseException;
+use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
+use App\Filament\Admin\Resources\Decrees\Pages\ViewDecree;
+use App\Filament\Admin\Resources\Decrees\RelationManagers\AwardeesRelationManager;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
@@ -49,6 +52,65 @@ it('renders the decrees list page', function () {
         ->assertOk()
         ->assertActionHasLabel(CreateAction::class, 'Додати указ')
         ->assertCanSeeTableRecords($decrees);
+});
+
+it('renders a decree view page with the awardees relation manager', function () {
+    $decree = Decree::factory()->create([
+        'number' => '123/2026',
+        'date' => '2026-09-08',
+        'url' => 'https://example.com/123',
+    ]);
+    $linkedAwardee = Awardee::factory()->for($decree, 'decree')->create([
+        'full_name' => 'Іваненко Іван Іванович',
+        'is_posthumous' => true,
+    ]);
+    Awardee::factory()->create([
+        'full_name' => 'Петренко Петро Петрович',
+    ]);
+
+    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
+        ->assertOk();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords([$linkedAwardee])
+        ->assertTableFilterExists('award')
+        ->assertTableFilterExists('is_posthumous');
+
+    $filters = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])->instance()->getTable()->getFilters();
+
+    expect(array_values(array_map(
+        fn (mixed $filter): string => $filter->getName(),
+        $filters,
+    )))->toBe([
+        'award',
+        'is_posthumous',
+    ]);
+});
+
+it('hides the posthumous filter in a decree without posthumous awardees', function () {
+    $decree = Decree::factory()->create();
+    Awardee::factory()->for($decree, 'decree')->create([
+        'is_posthumous' => false,
+    ]);
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])
+        ->assertOk()
+        ->assertTableFilterHidden('is_posthumous');
+});
+
+it('registers the decree view page and awardees relation manager', function () {
+    expect(DecreeResource::hasPage('view'))->toBeTrue()
+        ->and(DecreeResource::getRelations())->toContain(AwardeesRelationManager::class);
 });
 
 it('sorts the decrees by date', function () {
