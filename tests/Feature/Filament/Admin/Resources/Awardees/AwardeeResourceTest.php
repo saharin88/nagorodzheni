@@ -436,6 +436,7 @@ it('creates a profile from Wikipedia with the table row action', function () {
         ->and($profile->bio)->toBe('Тарас Шевченко — український поет.')
         ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg')
         ->and($profile->wikipedia_url)->toBe('https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович'))
+        ->and($profile->is_ai_generated)->toBeTrue()
         ->and($awardee->fresh()->profile?->is($profile))->toBeTrue();
 });
 
@@ -738,6 +739,7 @@ it('creates a profile from Wikipedia with the awardee page action', function () 
         ->and($profile->bio)->toBe('Тарас Шевченко — український поет.')
         ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg')
         ->and($profile->wikipedia_url)->toBe('https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович'))
+        ->and($profile->is_ai_generated)->toBeTrue()
         ->and($awardee->fresh()->profile?->is($profile))->toBeTrue();
 
     $component->assertSchemaStateSet(['profile_id' => $profile->getKey()]);

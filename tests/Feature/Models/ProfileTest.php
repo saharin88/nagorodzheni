@@ -5,6 +5,12 @@ use App\Models\Profile;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Storage;
 
+it('defaults the AI-generated flag to false', function () {
+    $profile = Profile::factory()->create();
+
+    expect($profile->is_ai_generated)->toBeFalse();
+});
+
 it('shares one profile between the award records of a person', function () {
     $profile = Profile::factory()->create(['title' => 'Білецький Андрій Євгенійович']);
 

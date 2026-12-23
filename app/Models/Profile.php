@@ -22,11 +22,12 @@ use Illuminate\Support\Str;
  * @property string|null $photo
  * @property string|null $wikipedia_url
  * @property bool $is_published
+ * @property bool $is_ai_generated
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Awardee> $awardees
  */
-#[Fillable(['title', 'bio', 'photo', 'wikipedia_url', 'is_published'])]
+#[Fillable(['title', 'bio', 'photo', 'wikipedia_url', 'is_published', 'is_ai_generated'])]
 class Profile extends Model
 {
     /** @use HasFactory<ProfileFactory> */
@@ -121,6 +122,7 @@ class Profile extends Model
     {
         return [
             'is_published' => 'boolean',
+            'is_ai_generated' => 'boolean',
         ];
     }
 }

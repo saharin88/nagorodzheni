@@ -25,6 +25,7 @@ return new class extends Migration
             // The Wikipedia article the biography was generated from, linked from its end.
             $table->string('wikipedia_url', 2048)->nullable();
             $table->boolean('is_published')->default(false);
+            $table->boolean('is_ai_generated')->default(false);
             $table->timestamps();
 
             $table->index('title');

@@ -59,6 +59,7 @@ trait GeneratesProfileFromWikipedia
                 $this->data ??= [];
                 $this->data['bio'] = $draft->bio;
                 $this->data['wikipedia_url'] = $draft->wikipediaUrl;
+                $this->data['is_ai_generated'] = true;
 
                 if (blank($this->data['title'] ?? null)) {
                     $this->data['title'] = $draft->articleTitle;

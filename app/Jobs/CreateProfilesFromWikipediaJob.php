@@ -109,6 +109,7 @@ class CreateProfilesFromWikipediaJob implements ShouldQueue
                         'bio' => $draft->bio,
                         'photo' => $draft->photoUrl,
                         'wikipedia_url' => $draft->wikipediaUrl,
+                        'is_ai_generated' => true,
                     ]);
 
                     $awardee->profileLink()->updateOrCreate([], [

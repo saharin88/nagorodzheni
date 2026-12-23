@@ -16,6 +16,7 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Hidden;
 use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -35,11 +36,38 @@ it('renders the profiles list page', function () {
         ->assertCanSeeTableRecords([$profile]);
 });
 
+it('shows the Sparkles icon beside an AI-generated biography', function () {
+    $generated = Profile::factory()->create([
+        'title' => 'Згенерований профіль',
+        'is_ai_generated' => true,
+    ]);
+    $manual = Profile::factory()->create([
+        'title' => 'Ручний профіль',
+        'is_ai_generated' => false,
+    ]);
+
+    $column = livewire(ListProfiles::class)
+        ->instance()
+        ->getTable()
+        ->getColumn('bio');
+
+    $generatedIcon = $column
+        ->record($generated)
+        ->getIcon($generated->bio);
+    $manualIcon = $column
+        ->record($manual)
+        ->getIcon($manual->bio);
+
+    expect($generatedIcon)->toBe(Heroicon::OutlinedSparkles)
+        ->and($manualIcon)->toBeNull();
+});
+
 it('creates a profile with an external photo', function () {
     livewire(CreateProfile::class)
         ->fillForm([
             'title' => 'Шевченко Тарас Григорович',
             'is_published' => true,
+            'is_ai_generated' => false,
             'photo_mode' => 'url',
             'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/example.jpg',
             'bio' => 'Тарас Шевченко — український поет.',
@@ -51,6 +79,7 @@ it('creates a profile with an external photo', function () {
 
     expect($profile->title)->toBe('Шевченко Тарас Григорович')
         ->and($profile->is_published)->toBeTrue()
+        ->and($profile->is_ai_generated)->toBeFalse()
         ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/example.jpg')
         ->and($profile->bio)->toBe('Тарас Шевченко — український поет.');
 });
@@ -279,6 +308,7 @@ it('fills the form with the biography generated from Wikipedia without saving', 
         ->assertSchemaStateSet([
             'title' => 'Шевченко Тарас Григорович',
             'bio' => 'Тарас Шевченко — український поет і письменник.',
+            'is_ai_generated' => true,
             'photo_mode' => 'url',
             'photo_url' => 'https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg',
             'wikipedia_url' => 'https://uk.wikipedia.org/wiki/'.rawurlencode('Шевченко_Тарас_Григорович'),
@@ -418,6 +448,17 @@ it('unpublishes the selected profiles in bulk', function () {
         );
 
     expect($profiles->every(fn (Profile $profile): bool => ! $profile->refresh()->is_published))->toBeTrue();
+});
+
+it('filters profiles by AI generation status', function () {
+    $generated = Profile::factory()->create(['is_ai_generated' => true]);
+    $manual = Profile::factory()->create(['is_ai_generated' => false]);
+
+    livewire(ListProfiles::class)
+        ->loadTable()
+        ->filterTable('is_ai_generated', true)
+        ->assertCanSeeTableRecords([$generated])
+        ->assertCanNotSeeTableRecords([$manual]);
 });
 
 it('filters profiles without an image', function () {

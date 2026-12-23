@@ -39,6 +39,9 @@ class AwardeeInfolist
                         'bio' => $record->profile?->bio,
                         'photo_url' => $record->profile?->photoUrl(),
                         'wikipedia_url' => $record->profile?->wikipedia_url,
+                        'is_ai_generated' => $record->profile !== null
+                            ? $record->profile->is_ai_generated
+                            : false,
                     ])
                     ->view('filament.infolists.entries.profile'),
 

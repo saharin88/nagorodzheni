@@ -22,6 +22,7 @@ class ProfileFactory extends Factory
             'bio' => fake()->sentence(12),
             'photo' => null,
             'is_published' => true,
+            'is_ai_generated' => false,
         ];
     }
 }

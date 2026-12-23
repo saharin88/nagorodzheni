@@ -33,6 +33,7 @@ it('creates profiles from Wikipedia and links them to the awardees', function ()
         ->and($profile->bio)->toBe('Андрій Білецький — український військовий, Герой України.')
         ->and($profile->photo)->toBe('https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg')
         ->and($profile->wikipedia_url)->toBe('https://uk.wikipedia.org/wiki/'.rawurlencode('Білецький_Андрій_Євгенійович'))
+        ->and($profile->is_ai_generated)->toBeTrue()
         ->and($awardee->fresh()->profile?->is($profile))->toBeTrue();
 });
 
