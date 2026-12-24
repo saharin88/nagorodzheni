@@ -113,7 +113,21 @@ class AwardeesTable
                     ->searchable()
                     ->multiple()
                     ->preload()
-                    ->relationship('award', 'name'),
+                    ->relationship('award', 'name')
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['values'] ?? [],
+                        function (Builder $query, mixed $values): Builder {
+                            $values = is_array($values) ? $values : [$values];
+                            $values = array_values(array_map(static fn ($value): int => (int) $value, $values));
+
+                            return $query->where(function (Builder $query) use ($values): void {
+                                $query
+                                    ->whereIn('awardees.award_id', $values)
+                                    ->orWhereHas('award', fn (Builder $awardQuery): Builder => $awardQuery->whereIn('successor_id', $values));
+                            });
+                        },
+                    ))
+                    ->native(false),
                 AwardTypeFilter::make('award'),
                 SelectFilter::make('decree')
                     ->label(__('Decree'))
@@ -240,7 +254,7 @@ class AwardeesTable
                         ->modalHeading(__('Change award'))
                         ->modalDescription(__('The selected awardees are linked to the award you choose.'))
                         ->modalSubmitActionLabel(__('Change'))
-                        ->modalWidth(Width::Small)
+                        ->modalWidth(Width::Medium)
                         ->deselectRecordsAfterCompletion()
                         ->schema([
                             Select::make('award_id')

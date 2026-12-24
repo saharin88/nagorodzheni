@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -38,6 +39,22 @@ return new class extends Migration
             $table->string('legislation_url', 500)->nullable();
             $table->timestamps();
         });
+
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            DB::statement('ALTER TABLE awards ADD COLUMN successor_id INTEGER NULL REFERENCES awards(id) ON DELETE RESTRICT CHECK (successor_id IS NULL OR successor_id != id)');
+            DB::statement('CREATE INDEX awards_successor_id_index ON awards (successor_id)');
+
+            return;
+        }
+
+        Schema::table('awards', function (Blueprint $table): void {
+            $table->foreignId('successor_id')
+                ->nullable()
+                ->constrained('awards')
+                ->restrictOnDelete();
+        });
+
+        DB::statement('ALTER TABLE awards ADD CONSTRAINT awards_successor_not_self CHECK (successor_id IS NULL OR successor_id <> id)');
     }
 
     /**

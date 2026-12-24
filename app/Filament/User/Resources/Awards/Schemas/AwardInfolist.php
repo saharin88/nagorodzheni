@@ -38,6 +38,7 @@ class AwardInfolist
                         Group::make([
                             TextEntry::make('description')
                                 ->hiddenLabel()
+                                ->formatStateUsing(fn (string $state): string => nl2br(e($state)))
                                 ->html()
                                 ->hidden(fn ($state) => blank($state)),
                             TextEntry::make('established_date')

@@ -57,7 +57,7 @@ class AwardeeResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with(['award', 'decree', 'profile']);
+            ->with(['award.successor', 'decree', 'profile']);
     }
 
     public static function getRelations(): array
@@ -115,6 +115,6 @@ class AwardeeResource extends Resource
 
     public static function getGlobalSearchEloquentQuery(): Builder
     {
-        return parent::getGlobalSearchEloquentQuery()->with(['award']);
+        return parent::getGlobalSearchEloquentQuery()->with(['award.successor']);
     }
 }

@@ -115,6 +115,25 @@ it('filters awardees by award and decree together', function () {
         ->assertCanNotSeeTableRecords([$sameAwardOtherDecree, $sameDecreeOtherAward]);
 });
 
+it('filters awardees of a current award together with its historical predecessors', function () {
+    $currentAward = Award::factory()->create(['name' => 'Орден «За заслуги» III ступеня']);
+    $historicalAward = Award::factory()->create([
+        'name' => 'Почесна відзнака Президента України',
+        'successor_id' => $currentAward->getKey(),
+    ]);
+    $otherAward = Award::factory()->create(['name' => 'Орден княгині Ольги']);
+
+    $currentAwardee = Awardee::factory()->for($currentAward, 'award')->create();
+    $historicalAwardee = Awardee::factory()->for($historicalAward, 'award')->create();
+    $otherAwardee = Awardee::factory()->for($otherAward, 'award')->create();
+
+    livewire(ListAwardees::class)
+        ->loadTable()
+        ->filterTable('award', [$currentAward->getKey()])
+        ->assertCanSeeTableRecords([$currentAwardee, $historicalAwardee])
+        ->assertCanNotSeeTableRecords([$otherAwardee]);
+});
+
 it('filters awardees by the type of the state award', function () {
     $orderAward = Award::factory()->create(['type' => AwardType::Order]);
     $medalAward = Award::factory()->create(['type' => AwardType::Medal]);
@@ -261,6 +280,23 @@ it('opens the awardee page with the award and the decree that conferred it', fun
         ->assertOk()
         ->assertSee(AwardResource::getUrl('view', ['record' => $award]))
         ->assertSee(DecreeResource::getUrl('view', ['record' => $decree]));
+});
+
+it('shows the historical award with its current successor in brackets', function () {
+    $decree = Decree::factory()->create();
+    $currentAward = Award::factory()->create(['name' => 'Орден «За заслуги» III ступеня']);
+    $historicalAward = Award::factory()->create([
+        'name' => 'Почесна відзнака Президента України',
+        'successor_id' => $currentAward->getKey(),
+    ]);
+    $awardee = Awardee::factory()->for($decree, 'decree')->for($historicalAward, 'award')->create();
+
+    livewire(ViewAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->assertOk()
+        ->assertSee('Почесна відзнака Президента України')
+        ->assertSee('Орден «За заслуги» III ступеня')
+        ->assertSee(AwardResource::getUrl('view', ['record' => $historicalAward]))
+        ->assertSee(AwardResource::getUrl('view', ['record' => $currentAward]));
 });
 
 it('marks the award that was conferred posthumously', function (bool $isPosthumous) {

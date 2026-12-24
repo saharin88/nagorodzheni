@@ -114,19 +114,6 @@ it('validates the award form fields on create', function () {
         ]);
 });
 
-it('rejects a description longer than the allowed length', function () {
-    livewire(CreateAward::class)
-        ->fillForm([
-            'name' => 'Герой України',
-            'type' => AwardType::HeroOfUkraine->value,
-            'description' => str_repeat('а', 2001),
-        ])
-        ->call('create')
-        ->assertHasFormErrors([
-            'description' => 'max',
-        ]);
-});
-
 it('rejects a duplicate award name', function () {
     Award::factory()->create(['name' => 'Герой України']);
 

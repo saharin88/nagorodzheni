@@ -8,8 +8,11 @@ use App\Observers\AwardObserver;
 use Database\Factories\AwardFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -21,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
  * @property AwardType $type
  * @property string|null $description
  * @property Carbon|null $established_date
+ * @property int|null $successor_id
  * @property int $sort
  * @property string|null $image_path
  * @property string|null $legislation_path
@@ -29,8 +33,9 @@ use Illuminate\Support\Facades\Storage;
  * @property Carbon|null $updated_at
  * @property-read int|null $awardees_count
  * @property-read int|null $posthumous_awardees_count
+ * @property-read Award|null $successor
  */
-#[Fillable(['name', 'slug', 'type', 'description', 'established_date', 'sort', 'image_path', 'legislation_path', 'legislation_url'])]
+#[Fillable(['name', 'slug', 'type', 'description', 'established_date', 'successor_id', 'sort', 'image_path', 'legislation_path', 'legislation_url'])]
 #[ObservedBy(AwardObserver::class)]
 class Award extends Model
 {
@@ -127,6 +132,57 @@ class Award extends Model
     public function awardees(): HasMany
     {
         return $this->hasMany(Awardee::class);
+    }
+
+    /**
+     * @return BelongsTo<Award, $this>
+     */
+    public function successor(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'successor_id');
+    }
+
+    /**
+     * @return HasMany<Award, $this>
+     */
+    public function predecessors(): HasMany
+    {
+        return $this->hasMany(self::class, 'successor_id');
+    }
+
+    /**
+     * @param  Builder<Award>  $query
+     */
+    #[Scope]
+    protected function current(Builder $query): void
+    {
+        $query->whereNull('successor_id');
+    }
+
+    /**
+     * Expand selected award IDs with their historical predecessors.
+     *
+     * @param  list<int>  $awardIds
+     * @return list<int>
+     */
+    public static function expandFilterAwardIds(array $awardIds): array
+    {
+        $awardIds = array_values(array_unique(array_filter(
+            array_map(static fn (int|string $id): int => (int) $id, $awardIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+
+        if ($awardIds === []) {
+            return [];
+        }
+
+        $predecessorIds = self::query()
+            ->whereIn('successor_id', $awardIds)
+            ->pluck('id')
+            ->map(static fn (int|string $id): int => (int) $id)
+            ->all();
+
+        return array_values(array_unique([...$awardIds, ...$predecessorIds]));
     }
 
     /**

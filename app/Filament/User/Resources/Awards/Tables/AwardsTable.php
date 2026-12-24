@@ -38,6 +38,10 @@ class AwardsTable
                 TextColumn::make('name')
                     ->label(__('Award name'))
                     ->formatStateUsing(fn (string $state): string => Str::ucfirst($state))
+                    ->description(fn (Award $record): null|string|array => $record->successor_id
+                        ? __('Equated to: :name', ['name' => $record->successor->name])
+                        : null
+                    )
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('established_date')
@@ -51,7 +55,8 @@ class AwardsTable
                     ->label(__('Awardees'))
                     ->counts([
                         'awardees',
-                        'awardees as posthumous_awardees_count' => fn (Builder $query): Builder => $query->where('is_posthumous', true),
+                        'awardees as posthumous_awardees_count' => fn (Builder $query
+                        ): Builder => $query->where('is_posthumous', true),
                     ])
                     ->url(fn ($state, Award $record): ?string => $state > 0 ? AwardeeResource::getFilteredIndexUrl([
                         'award' => [$record->getKey()],

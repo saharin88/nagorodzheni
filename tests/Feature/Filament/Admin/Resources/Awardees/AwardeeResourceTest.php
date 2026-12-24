@@ -167,6 +167,24 @@ it('filters awardees by award', function () {
         ->assertCanNotSeeTableRecords([$orderAwardee]);
 });
 
+it('filters awardees of a current award together with its historical predecessors', function () {
+    $currentAward = Award::factory()->create(['name' => 'Орден «За заслуги» III ступеня']);
+    $historicalAward = Award::factory()->create([
+        'name' => 'Почесна відзнака Президента України',
+        'successor_id' => $currentAward->getKey(),
+    ]);
+    $otherAward = Award::factory()->create(['name' => 'Орден княгині Ольги']);
+
+    $currentAwardee = Awardee::factory()->for($currentAward, 'award')->create();
+    $historicalAwardee = Awardee::factory()->for($historicalAward, 'award')->create();
+    $otherAwardee = Awardee::factory()->for($otherAward, 'award')->create();
+
+    livewire(ListAwardees::class)
+        ->filterTable('award', $currentAward->getKey())
+        ->assertCanSeeTableRecords([$currentAwardee, $historicalAwardee])
+        ->assertCanNotSeeTableRecords([$otherAwardee]);
+});
+
 it('filters awardees by decree number', function () {
     $firstDecree = Decree::factory()->create(['number' => '123/2026']);
     $secondDecree = Decree::factory()->create(['number' => '456/2026']);

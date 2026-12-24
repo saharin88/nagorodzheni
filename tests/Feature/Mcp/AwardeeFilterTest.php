@@ -166,6 +166,28 @@ it('filters a person search by award and by posthumous status', function () {
         ->assertStructuredContentPath('awardees.0.is_posthumous', true);
 });
 
+it('matches a current award filter to awardees of its historical predecessor', function () {
+    $currentAward = Award::factory()->create(['name' => 'Орден «За заслуги» III ступеня']);
+    $historicalAward = Award::factory()->create([
+        'name' => 'Почесна відзнака Президента України',
+        'successor_id' => $currentAward->getKey(),
+    ]);
+
+    Awardee::factory()->create([
+        'award_id' => $historicalAward->getKey(),
+        'full_name' => 'Петренка Сергія Петровича',
+        'full_name_nominative' => 'Петренко Сергій Петрович',
+    ]);
+
+    AwardeeServer::tool(SearchAwardeesTool::class, [
+        'query' => 'Петренко Сергій',
+        'award' => 'орден за заслуги',
+    ])
+        ->assertOk()
+        ->assertStructuredContentPath('total', 1)
+        ->assertStructuredContentPath('filters.matched_awards', ['Орден «За заслуги» III ступеня']);
+});
+
 it('lists the awards with the number of award records', function () {
     Awardee::factory()->count(2)->create(['award_id' => $this->medal->getKey()]);
 
@@ -188,6 +210,24 @@ it('appends the posthumous part of the count like the awards table does', functi
         ->assertStructuredContentPath('awards.0.awardees_count', 2)
         ->assertStructuredContentPath('awards.0.posthumous_awardees_count', 1)
         ->assertStructuredContentPath('awards.0.awardees_label', '2 (1 посмертно)');
+});
+
+it('aggregates historical award records under the current successor in the awards list', function () {
+    $currentAward = Award::factory()->create(['name' => 'Орден «За заслуги» III ступеня']);
+    $historicalAward = Award::factory()->create([
+        'name' => 'Почесна відзнака Президента України',
+        'successor_id' => $currentAward->getKey(),
+    ]);
+
+    Awardee::factory()->for($currentAward, 'award')->create();
+    Awardee::factory()->for($historicalAward, 'award')->create(['is_posthumous' => true]);
+
+    AwardeeServer::tool(ListAwardsTool::class, ['query' => 'орден за заслуги'])
+        ->assertOk()
+        ->assertStructuredContentPath('total', 1)
+        ->assertStructuredContentPath('awards.0.name', 'Орден «За заслуги» III ступеня')
+        ->assertStructuredContentPath('awards.0.awardees_count', 2)
+        ->assertStructuredContentPath('awards.0.posthumous_awardees_count', 1);
 });
 
 it('summarises every award of a decree in one call', function () {

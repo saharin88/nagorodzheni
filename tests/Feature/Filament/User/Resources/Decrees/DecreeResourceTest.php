@@ -266,11 +266,15 @@ it('heads the awardees table in the row of the search field', function () {
 it('offers only the awards the decree confers in the award filter', function () {
     $decree = Decree::factory()->create();
     $medal = Award::factory()->create(['name' => 'Медаль «За військову службу Україні»', 'sort' => 1]);
-    $order = Award::factory()->create(['name' => 'Орден Богдана Хмельницького', 'sort' => 2]);
+    $currentOrder = Award::factory()->create(['name' => 'Орден «За заслуги» III ступеня', 'sort' => 2]);
+    $historicalOrder = Award::factory()->create([
+        'name' => 'Почесна відзнака Президента України',
+        'successor_id' => $currentOrder->getKey(),
+    ]);
     $foreignAward = Award::factory()->create(['name' => 'Нагорода іншого указу']);
 
     Awardee::factory()->for($decree, 'decree')->for($medal, 'award')->create();
-    Awardee::factory()->for($decree, 'decree')->for($order, 'award')->create();
+    Awardee::factory()->for($decree, 'decree')->for($historicalOrder, 'award')->create();
     Awardee::factory()->for(Decree::factory(), 'decree')->for($foreignAward, 'award')->create();
 
     $component = livewire(AwardeesRelationManager::class, [
@@ -282,7 +286,7 @@ it('offers only the awards the decree confers in the award filter', function () 
     expect($component->instance()->getTable()->getFilter('award')?->getOptions())
         ->toBe([
             $medal->getKey() => $medal->name,
-            $order->getKey() => $order->name,
+            $currentOrder->getKey() => $currentOrder->name,
         ]);
 });
 

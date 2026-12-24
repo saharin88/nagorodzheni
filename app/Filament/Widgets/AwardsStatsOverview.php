@@ -96,13 +96,15 @@ class AwardsStatsOverview extends StatsOverviewWidget
     {
         return Cache::remember(self::CACHE_KEY, now()->addMinutes(5), function (): array {
             $awardeeCounts = Awardee::query()
-                ->selectRaw('award_id, COUNT(*) AS awardees_count, SUM(CASE WHEN is_posthumous THEN 1 ELSE 0 END) AS posthumous_awardees_count')
-                ->whereNotNull('award_id')
-                ->groupBy('award_id');
+                ->join('awards as awarded_awards', 'awarded_awards.id', '=', 'awardees.award_id')
+                ->selectRaw('COALESCE(awarded_awards.successor_id, awarded_awards.id) AS effective_award_id')
+                ->selectRaw('COUNT(*) AS awardees_count')
+                ->selectRaw('SUM(CASE WHEN awardees.is_posthumous THEN 1 ELSE 0 END) AS posthumous_awardees_count')
+                ->groupBy('effective_award_id');
 
             $awards = Award::query()
-                ->leftJoinSub($awardeeCounts, 'awardee_counts', 'awards.id', '=', 'awardee_counts.award_id')
-                ->whereIn('awards.id', $awardeeCounts->pluck('award_id'))
+                ->current()
+                ->joinSub($awardeeCounts, 'awardee_counts', 'awards.id', '=', 'awardee_counts.effective_award_id')
                 ->select([
                     'awards.id',
                     'awards.name',

@@ -344,5 +344,12 @@
     "Decrees stored without awardees: :count": "Указів збережено без нагороджених: :count",
     "Decrees skipped: :count": "Пропущено указів: :count",
     "Decrees without text: :count": "Указів без тексту: :count",
-    "Failed decree downloads: :count": "Указів із помилкою завантаження: :count"
+    "Failed decree downloads: :count": "Указів із помилкою завантаження: :count",
+    "Successor award": "Нагорода-правонаступник",
+    "Active award": "Чинна нагорода",
+    "Leave empty for active awards. Set a successor only for historical awards.": "Залиште порожнім для чинної нагороди. Вкажіть правонаступника лише для історичної нагороди.",
+    "An award cannot be its own successor.": "Нагорода не може бути правонаступником самої себе.",
+    "The selected successor award does not exist.": "Обрана нагорода-правонаступник не існує.",
+    "Only active awards can be selected as successors.": "Як правонаступника можна обирати лише чинну нагороду.",
+    "Equated to: :name": "Прирівнюється до: :name"
 }

@@ -11,6 +11,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Support\Uri;
 
@@ -62,11 +63,19 @@ class AwardeeInfolist
 
                         TextEntry::make('award.name')
                             ->label(__('Award'))
-                            ->placeholder('—')
                             ->url(fn (Awardee $record): string => AwardResource::getUrl('view', ['record' => $record->award]))
                             ->color('primary')
                             ->icon(Heroicon::OutlinedTrophy)
                             ->suffix(fn (Awardee $record): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
+                            ->helperText(function (Awardee $record): ?HtmlString {
+                                if ($record->award->successor_id === null) {
+                                    return null;
+                                }
+
+                                return new HtmlString(__('Equated to: :name', [
+                                    'name' => '<a href="'.AwardResource::getUrl('view', ['record' => $record->award->successor]).'" class="font-medium text-primary-700">'.e($record->award->successor->name).'</a>',
+                                ]));
+                            })
                             ->weight(FontWeight::Medium),
 
                         TextEntry::make('decree.number')

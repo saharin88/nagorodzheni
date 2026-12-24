@@ -70,6 +70,7 @@ class AwardeeSearch implements AwardeeSearchContract
     public function searchByName(string $query, array $awardIds = [], ?bool $isPosthumous = null, int $perPage = 25, int $page = 1): LengthAwarePaginator
     {
         $tokens = $this->nameTokens($query);
+        $awardIds = Award::expandFilterAwardIds($awardIds);
         $hasFilters = $awardIds !== [] || $isPosthumous !== null;
 
         return Awardee::query()
@@ -131,6 +132,7 @@ class AwardeeSearch implements AwardeeSearchContract
      */
     public function findLatestDecree(array $awardIds = [], ?bool $isPosthumous = null): ?Decree
     {
+        $awardIds = Award::expandFilterAwardIds($awardIds);
         $isFiltered = $awardIds !== [] || $isPosthumous !== null;
 
         return Decree::query()
@@ -157,6 +159,8 @@ class AwardeeSearch implements AwardeeSearchContract
      */
     public function paginateByDecree(Decree $decree, array $awardIds = [], ?bool $isPosthumous = null, int $perPage = 100, int $page = 1): LengthAwarePaginator
     {
+        $awardIds = Award::expandFilterAwardIds($awardIds);
+
         return $decree->awardees()
             ->with(['award', 'decree'])
             ->when($awardIds !== [], fn (Builder $builder): Builder => $builder->whereIn('award_id', $awardIds))
@@ -179,12 +183,16 @@ class AwardeeSearch implements AwardeeSearchContract
     public function awardBreakdownByDecree(Decree $decree): Collection
     {
         $counts = Awardee::query()
-            ->selectRaw('award_id, COUNT(*) AS awardees_count, SUM(CASE WHEN is_posthumous THEN 1 ELSE 0 END) AS posthumous_awardees_count')
+            ->join('awards as awarded_awards', 'awarded_awards.id', '=', 'awardees.award_id')
+            ->selectRaw('COALESCE(awarded_awards.successor_id, awarded_awards.id) AS effective_award_id')
+            ->selectRaw('COUNT(*) AS awardees_count')
+            ->selectRaw('SUM(CASE WHEN awardees.is_posthumous THEN 1 ELSE 0 END) AS posthumous_awardees_count')
             ->where('decree_id', $decree->getKey())
-            ->groupBy('award_id');
+            ->groupBy('effective_award_id');
 
         return Award::query()
-            ->joinSub($counts, 'decree_counts', 'awards.id', '=', 'decree_counts.award_id')
+            ->current()
+            ->joinSub($counts, 'decree_counts', 'awards.id', '=', 'decree_counts.effective_award_id')
             ->select(['awards.id', 'awards.name', 'awards.slug'])
             ->selectRaw('decree_counts.awardees_count AS awardees_count')
             ->selectRaw('COALESCE(decree_counts.posthumous_awardees_count, 0) AS posthumous_awardees_count')
@@ -208,15 +216,36 @@ class AwardeeSearch implements AwardeeSearchContract
         $tokens = $this->awardTokens($query);
 
         /** @var Collection<int, Award> $all */
-        $all = Cache::rememberForever(self::AWARDS_CACHE_KEY, fn (): Collection => Award::query()
-            ->withCount([
-                'awardees',
-                'awardees as posthumous_awardees_count' => fn (Builder $builder): Builder => $builder->where('is_posthumous', true),
-            ])
-            ->get());
+        $all = Cache::rememberForever(self::AWARDS_CACHE_KEY, function (): Collection {
+            $counts = Awardee::query()
+                ->join('awards as awarded_awards', 'awarded_awards.id', '=', 'awardees.award_id')
+                ->selectRaw('COALESCE(awarded_awards.successor_id, awarded_awards.id) AS effective_award_id')
+                ->selectRaw('COUNT(*) AS awardees_count')
+                ->selectRaw('SUM(CASE WHEN awardees.is_posthumous THEN 1 ELSE 0 END) AS posthumous_awardees_count')
+                ->groupBy('effective_award_id');
+
+            return Award::query()
+                ->current()
+                ->leftJoinSub($counts, 'awardee_counts', 'awards.id', '=', 'awardee_counts.effective_award_id')
+                ->select('awards.*')
+                ->selectRaw('COALESCE(awardee_counts.awardees_count, 0) AS awardees_count')
+                ->selectRaw('COALESCE(awardee_counts.posthumous_awardees_count, 0) AS posthumous_awardees_count')
+                ->with(['predecessors:id,name,successor_id'])
+                ->orderBy('awards.sort')
+                ->orderBy('awards.name')
+                ->get();
+        });
 
         return $all
-            ->filter(fn (Award $award): bool => $this->awardMatches($award->name, $tokens))
+            ->filter(function (Award $award) use ($tokens): bool {
+                if ($this->awardMatches($award->name, $tokens)) {
+                    return true;
+                }
+
+                return $award->predecessors->contains(
+                    fn (Award $predecessor): bool => $this->awardMatches($predecessor->name, $tokens),
+                );
+            })
             ->sortByDesc('awardees_count')
             ->values();
     }

@@ -81,9 +81,19 @@ class AwardeesRelationManager extends RelationManager
             ->filters([
                 SelectFilter::make('award')
                     ->label(__('Award'))
-                    ->attribute('award_id')
                     ->options($awardOptions)
                     ->multiple()
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['values'] ?? [],
+                        function (Builder $query, mixed $values): Builder {
+                            $values = is_array($values) ? $values : [$values];
+
+                            return $query->whereIn(
+                                'awardees.award_id',
+                                Award::expandFilterAwardIds(array_values(array_map(static fn ($value): int => (int) $value, $values))),
+                            );
+                        },
+                    ))
                     ->native(false),
                 TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
@@ -101,10 +111,18 @@ class AwardeesRelationManager extends RelationManager
      */
     private function awardOptions(): array
     {
-        return Award::query()
-            ->whereIn('awards.id', Awardee::query()
+        $effectiveAwardIds = Award::query()
+            ->whereIn('id', Awardee::query()
                 ->select('award_id')
                 ->where('decree_id', $this->decree()->getKey()))
+            ->selectRaw('DISTINCT COALESCE(successor_id, id) AS effective_award_id')
+            ->pluck('effective_award_id')
+            ->map(static fn (int|string $id): int => (int) $id)
+            ->all();
+
+        return Award::query()
+            ->current()
+            ->whereIn('awards.id', $effectiveAwardIds)
             ->orderBy('awards.sort')
             ->orderBy('awards.name')
             ->pluck('awards.name', 'awards.id')

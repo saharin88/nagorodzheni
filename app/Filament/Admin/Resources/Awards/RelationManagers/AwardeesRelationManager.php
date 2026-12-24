@@ -96,7 +96,7 @@ class AwardeesRelationManager extends RelationManager
                         'awardees',
                         fn (Builder $awardees): Builder => $awardees->where(
                             'award_id',
-                            $this->award()->getKey(),
+                            $this->getOwnerRecord()->getKey(),
                         ),
                     ),
                 ),
@@ -108,13 +108,5 @@ class AwardeesRelationManager extends RelationManager
             ->recordActions([
                 EditAction::make(),
             ]);
-    }
-
-    private function award(): Award
-    {
-        /** @var Award $award */
-        $award = $this->getOwnerRecord();
-
-        return $award;
     }
 }

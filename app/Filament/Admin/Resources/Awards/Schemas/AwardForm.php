@@ -15,6 +15,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 class AwardForm
 {
@@ -61,13 +62,28 @@ class AwardForm
                             ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
                         Textarea::make('description')
                             ->label(__('Award description'))
-                            ->maxLength(2000)
-                            ->rows(4),
+                            ->rows(10),
                         DatePicker::make('established_date')
                             ->label(__('Award established date'))
                             ->displayFormat('d.m.Y')
                             ->maxDate(now())
                             ->closeOnDateSelection(),
+                        Select::make('successor_id')
+                            ->label(__('Successor award'))
+                            ->helperText(__('Leave empty for active awards. Set a successor only for historical awards.'))
+                            ->relationship(
+                                name: 'successor',
+                                titleAttribute: 'name',
+                                modifyQueryUsing: fn (Builder $query): Builder => $query
+                                    ->whereNull('successor_id')
+                                    ->orderBy('sort')
+                                    ->orderBy('name'),
+                                ignoreRecord: true,
+                            )
+                            ->searchable()
+                            ->preload()
+                            ->nullable()
+                            ->native(false),
                         FileUpload::make('image_path')
                             ->label(__('Award image'))
                             ->disk('public')

@@ -47,6 +47,10 @@ class AwardsTable
                 TextColumn::make('name')
                     ->label(__('Award name'))
                     ->formatStateUsing(fn (string $state): string => Str::ucfirst($state))
+                    ->description(fn (Award $record): null|string|array => $record->successor_id
+                        ? __('Equated to: :name', ['name' => $record->successor->name])
+                        : null
+                    )
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('type')
