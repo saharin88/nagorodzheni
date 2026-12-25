@@ -39,6 +39,12 @@ class AwardeesRelationManager extends RelationManager
     {
         return $table
             ->heading(null)
+            ->query(function (): Builder {
+                /** @var Award $award */
+                $award = $this->getOwnerRecord();
+
+                return $award->awardeesQuery();
+            })
             ->defaultSort('full_name')
             ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl(
                 'edit',
@@ -94,10 +100,12 @@ class AwardeesRelationManager extends RelationManager
                     relationship: 'decree',
                     optionsQuery: fn (Builder $query): Builder => $query->whereHas(
                         'awardees',
-                        fn (Builder $awardees): Builder => $awardees->where(
-                            'award_id',
-                            $this->getOwnerRecord()->getKey(),
-                        ),
+                        function (Builder $awardees): Builder {
+                            /** @var Builder<Awardee> $awardees */
+                            return $awardees->ofAwards([
+                                (int) $this->getOwnerRecord()->getKey(),
+                            ]);
+                        },
                     ),
                 ),
                 TernaryFilter::make('is_posthumous')

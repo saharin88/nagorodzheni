@@ -103,10 +103,36 @@ it('hides the awardee list when nobody has been awarded yet', function () {
         ->assertDontSeeLivewire(AwardeesRelationManager::class);
 });
 
+it('shows the awardee list when only a historical predecessor has awardees', function () {
+    $currentAward = Award::factory()->create();
+    $historicalAward = Award::factory()->create(['successor_id' => $currentAward->getKey()]);
+    Awardee::factory()->for($historicalAward, 'award')->create();
+
+    livewire(ViewAward::class, ['record' => $currentAward->getRouteKey()])
+        ->assertOk()
+        ->assertSeeLivewire(AwardeesRelationManager::class);
+});
+
 it('does not resolve an award by its identifier', function () {
     $award = Award::factory()->create(['name' => 'Герой України']);
 
     $this->get('/'.AwardResource::getSlug()."/{$award->getKey()}")->assertNotFound();
+});
+
+it('counts the historical awardees under their current award', function () {
+    $currentAward = Award::factory()->create();
+    $historicalAward = Award::factory()->create(['successor_id' => $currentAward->getKey()]);
+
+    Awardee::factory()->for($currentAward, 'award')->create();
+    Awardee::factory()->for($historicalAward, 'award')->create(['is_posthumous' => true]);
+
+    livewire(ListAwards::class)
+        ->loadTable()
+        ->assertCanSeeTableRecords([$currentAward, $historicalAward])
+        ->assertTableColumnStateSet('awardees_count', 2, $currentAward)
+        ->assertTableColumnFormattedStateSet('awardees_count', '2 (1 посмертно)', $currentAward)
+        ->assertTableColumnStateSet('awardees_count', 1, $historicalAward)
+        ->assertTableColumnFormattedStateSet('awardees_count', '1 (1 посмертно)', $historicalAward);
 });
 
 it('links an award in the table to its slug page', function () {
@@ -134,6 +160,75 @@ it('lists the awardees of the award without mutation actions', function () {
         ->assertActionDoesNotExist('create')
         ->assertActionDoesNotExist(TestAction::make('edit')->table($awardees->first()))
         ->assertActionDoesNotExist(TestAction::make('delete')->table($awardees->first()));
+});
+
+it('shows awardees of historical predecessors in the current award relation manager', function () {
+    $currentAward = Award::factory()->create();
+    $historicalAward = Award::factory()->create(['successor_id' => $currentAward->getKey()]);
+    $otherAward = Award::factory()->create();
+
+    $currentAwardee = Awardee::factory()->for($currentAward, 'award')->create();
+    $historicalAwardee = Awardee::factory()->for($historicalAward, 'award')->create();
+    $otherAwardee = Awardee::factory()->for($otherAward, 'award')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $currentAward,
+        'pageClass' => ViewAward::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords([$currentAwardee, $historicalAwardee])
+        ->assertCanNotSeeTableRecords([$otherAwardee]);
+});
+
+it('shows only the own awardees of a historical award in the relation manager', function () {
+    $currentAward = Award::factory()->create();
+    $historicalAward = Award::factory()->create(['successor_id' => $currentAward->getKey()]);
+
+    $currentAwardee = Awardee::factory()->for($currentAward, 'award')->create();
+    $historicalAwardee = Awardee::factory()->for($historicalAward, 'award')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $historicalAward,
+        'pageClass' => ViewAward::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords([$historicalAwardee])
+        ->assertCanNotSeeTableRecords([$currentAwardee]);
+});
+
+it('filters the awardees of the award by the decree year', function () {
+    $award = Award::factory()->create();
+    $firstDecree = Decree::factory()->create(['date' => '2024-05-10']);
+    $secondDecree = Decree::factory()->create(['date' => '2025-11-14']);
+
+    $firstAwardee = Awardee::factory()->for($award, 'award')->for($firstDecree, 'decree')->create();
+    $secondAwardee = Awardee::factory()->for($award, 'award')->for($secondDecree, 'decree')->create();
+
+    livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $award,
+        'pageClass' => ViewAward::class,
+    ])
+        ->loadTable()
+        ->assertTableFilterExists('decree_year')
+        ->filterTable('decree_year', ['2025'])
+        ->assertCanSeeTableRecords([$secondAwardee])
+        ->assertCanNotSeeTableRecords([$firstAwardee]);
+});
+
+it('offers the decree years of historical predecessor awardees in the award relation manager', function () {
+    $currentAward = Award::factory()->create();
+    $historicalAward = Award::factory()->create(['successor_id' => $currentAward->getKey()]);
+    $decree = Decree::factory()->create(['date' => '1998-11-26']);
+
+    Awardee::factory()->for($historicalAward, 'award')->for($decree, 'decree')->create();
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $currentAward,
+        'pageClass' => ViewAward::class,
+    ])->assertOk();
+
+    expect($component->instance()->getTable()->getFilter('decree_year')?->getOptions())
+        ->toBe([1998 => '1998']);
 });
 
 it('sorts the awardees of the award by the decree date with the number in the same direction', function () {

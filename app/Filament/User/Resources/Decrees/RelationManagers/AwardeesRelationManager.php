@@ -95,12 +95,11 @@ class AwardeesRelationManager extends RelationManager
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['values'] ?? [],
                         function (Builder $query, mixed $values): Builder {
+                            /** @var Builder<Awardee> $query */
                             $values = is_array($values) ? $values : [$values];
+                            $values = array_values(array_map(static fn ($value): int => (int) $value, $values));
 
-                            return $query->whereIn(
-                                'awardees.award_id',
-                                Award::expandFilterAwardIds(array_values(array_map(static fn ($value): int => (int) $value, $values))),
-                            );
+                            return $query->ofAwards($values);
                         },
                     ))
                     // A single-award decree has nothing to narrow down, so the filter

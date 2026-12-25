@@ -4,6 +4,7 @@ use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 it('stores the decree and the award on the awardee record', function () {
     $decree = Decree::factory()->create();
@@ -80,6 +81,30 @@ it('stores the same person as a separate awardee per decree', function () {
     expect(Awardee::query()->where('full_name', 'Іваненко Іван Іванович')->count())->toBe(2)
         ->and($firstAwardee->decree->is($firstDecree))->toBeTrue()
         ->and($secondAwardee->decree->is($secondDecree))->toBeTrue();
+});
+
+it('selects awardees of a current award together with its historical predecessors in one query', function () {
+    $currentAward = Award::factory()->create();
+    $historicalAward = Award::factory()->create(['successor_id' => $currentAward->getKey()]);
+    $otherAward = Award::factory()->create();
+
+    $currentAwardee = Awardee::factory()->for($currentAward, 'award')->create();
+    $historicalAwardee = Awardee::factory()->for($historicalAward, 'award')->create();
+    $otherAwardee = Awardee::factory()->for($otherAward, 'award')->create();
+
+    DB::enableQueryLog();
+
+    $awardeeIds = Awardee::query()
+        ->ofAwards([$currentAward->getKey()])
+        ->pluck('id')
+        ->all();
+
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($awardeeIds)->toEqualCanonicalizing([$currentAwardee->getKey(), $historicalAwardee->getKey()])
+        ->and($awardeeIds)->not->toContain($otherAwardee->getKey())
+        ->and($queries)->toHaveCount(1);
 });
 
 it('refuses to delete a decree that still has awardees', function () {

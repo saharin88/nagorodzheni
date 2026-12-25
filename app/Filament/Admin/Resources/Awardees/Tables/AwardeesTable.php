@@ -45,6 +45,7 @@ class AwardeesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->persistInSession()
             ->paginated([5, 10, 25, 50, 500, 1000])
             ->defaultSort('full_name')
             ->columns(components: [
@@ -113,18 +114,21 @@ class AwardeesTable
                     ->searchable()
                     ->multiple()
                     ->preload()
-                    ->relationship('award', 'name')
+                    ->relationship(
+                        'award',
+                        'name',
+                        fn (Builder $query): Builder => $query
+                            ->orderBy($query->qualifyColumn('sort'))
+                            ->orderBy($query->qualifyColumn('name')),
+                    )
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['values'] ?? [],
                         function (Builder $query, mixed $values): Builder {
+                            /** @var Builder<Awardee> $query */
                             $values = is_array($values) ? $values : [$values];
                             $values = array_values(array_map(static fn ($value): int => (int) $value, $values));
 
-                            return $query->where(function (Builder $query) use ($values): void {
-                                $query
-                                    ->whereIn('awardees.award_id', $values)
-                                    ->orWhereHas('award', fn (Builder $awardQuery): Builder => $awardQuery->whereIn('successor_id', $values));
-                            });
+                            return $query->ofAwards($values);
                         },
                     ))
                     ->native(false),
@@ -260,6 +264,7 @@ class AwardeesTable
                             Select::make('award_id')
                                 ->label(__('Award'))
                                 ->options(fn (): array => Award::query()
+                                    ->orderBy('sort')
                                     ->orderBy('name')
                                     ->pluck('name', 'id')
                                     ->all()

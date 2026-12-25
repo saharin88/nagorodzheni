@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -114,6 +115,41 @@ class Awardee extends Model
 
         return $this->hasMany(self::class, $name, $name)
             ->whereKeyNot($this->getKey());
+    }
+
+    /**
+     * Narrow the awardees to the given awards together with their historical predecessors.
+     *
+     * The predecessors are resolved by a subquery, so the constraint costs no separate
+     * database query when the builder is constructed or reused.
+     *
+     * @param  Builder<Awardee>  $query
+     * @param  array<int|string>  $awardIds
+     */
+    #[Scope]
+    protected function ofAwards(Builder $query, array $awardIds): void
+    {
+        $awardIds = array_values(array_unique(array_filter(
+            array_map(static fn (int|string $id): int => (int) $id, $awardIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+
+        if ($awardIds === []) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->where(function (Builder $query) use ($awardIds): void {
+            $query
+                ->whereIn('awardees.award_id', $awardIds)
+                ->orWhereIn('awardees.award_id', static function (QueryBuilder $predecessors) use ($awardIds): void {
+                    $predecessors
+                        ->select('id')
+                        ->from('awards')
+                        ->whereIn('successor_id', $awardIds);
+                });
+        });
     }
 
     /**

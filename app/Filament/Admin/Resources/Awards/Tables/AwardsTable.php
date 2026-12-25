@@ -27,8 +27,13 @@ class AwardsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->persistInSession()
             ->defaultPaginationPageOption(50)
             ->defaultSort('sort')
+            ->modifyQueryUsing(function (Builder $query): Builder {
+                /** @var Builder<Award> $query */
+                return $query->withAwardeeCounts();
+            })
             ->reorderable('sort')
             ->columns([
                 TextColumn::make('id')
@@ -67,11 +72,6 @@ class AwardsTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))
-                    ->counts([
-                        'awardees',
-                        'awardees as posthumous_awardees_count' => fn (Builder $query
-                        ): Builder => $query->where('is_posthumous', true),
-                    ])
                     ->url(fn ($state, Award $record): ?string => $state > 0 ? AwardeeResource::getFilteredIndexUrl([
                         'award' => [$record->getKey()],
                     ]) : null)

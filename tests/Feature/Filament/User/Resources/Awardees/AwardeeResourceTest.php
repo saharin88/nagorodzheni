@@ -97,6 +97,19 @@ it('filters the awardees by rank', function () {
         ->assertCanNotSeeTableRecords([$otherAwardee]);
 });
 
+it('orders the award filter options by the award sort position and name', function () {
+    $thirdAward = Award::factory()->create(['name' => 'Альфа', 'sort' => 2]);
+    $secondAward = Award::factory()->create(['name' => 'Бета', 'sort' => 1]);
+    $firstAward = Award::factory()->create(['name' => 'Омега', 'sort' => 1]);
+
+    livewire(ListAwardees::class)
+        ->assertTableFilterExists('award', fn (SelectFilter $filter): bool => $filter->getRelationshipQuery()?->pluck('name', 'id')->all() === [
+            $secondAward->getKey() => 'Бета',
+            $firstAward->getKey() => 'Омега',
+            $thirdAward->getKey() => 'Альфа',
+        ]);
+});
+
 it('filters awardees by award and decree together', function () {
     $decree = Decree::factory()->create();
     $otherDecree = Decree::factory()->create();
@@ -132,6 +145,28 @@ it('filters awardees of a current award together with its historical predecessor
         ->filterTable('award', [$currentAward->getKey()])
         ->assertCanSeeTableRecords([$currentAwardee, $historicalAwardee])
         ->assertCanNotSeeTableRecords([$otherAwardee]);
+});
+
+it('filters awardees by a historical award without its current successor or siblings', function () {
+    $currentAward = Award::factory()->create(['name' => 'Орден «За заслуги» III ступеня']);
+    $historicalAward = Award::factory()->create([
+        'name' => 'Почесна відзнака Президента України',
+        'successor_id' => $currentAward->getKey(),
+    ]);
+    $siblingAward = Award::factory()->create([
+        'name' => 'Ще одна історична відзнака',
+        'successor_id' => $currentAward->getKey(),
+    ]);
+
+    $currentAwardee = Awardee::factory()->for($currentAward, 'award')->create();
+    $historicalAwardee = Awardee::factory()->for($historicalAward, 'award')->create();
+    $siblingAwardee = Awardee::factory()->for($siblingAward, 'award')->create();
+
+    livewire(ListAwardees::class)
+        ->loadTable()
+        ->filterTable('award', [$historicalAward->getKey()])
+        ->assertCanSeeTableRecords([$historicalAwardee])
+        ->assertCanNotSeeTableRecords([$currentAwardee, $siblingAwardee]);
 });
 
 it('filters awardees by the type of the state award', function () {

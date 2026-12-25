@@ -5,6 +5,7 @@ namespace App\Filament\User\Resources\Awards\RelationManagers;
 use App\Filament\Concerns\MarksAwardeesWithProfiles;
 use App\Filament\Concerns\RecoversFromStaleCursor;
 use App\Filament\Concerns\SortsAwardeesByDecreeDate;
+use App\Filament\Tables\Filters\DecreeYearFilter;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\Pages\ViewAward;
 use App\Filament\User\Resources\Decrees\DecreeResource;
@@ -37,6 +38,12 @@ class AwardeesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->query(function (): Builder {
+                /** @var Award $award */
+                $award = $this->getOwnerRecord();
+
+                return $award->awardeesQuery();
+            })
             ->stackedOnMobile()
             ->paginated([5, 10, 20])
             ->defaultPaginationPageOption(10)
@@ -83,6 +90,18 @@ class AwardeesRelationManager extends RelationManager
                     ->toggleable(),
             ])
             ->filters([
+                DecreeYearFilter::make(
+                    relationship: 'decree',
+                    optionsQuery: fn (Builder $query): Builder => $query->whereHas(
+                        'awardees',
+                        function (Builder $awardees): Builder {
+                            /** @var Builder<Awardee> $awardees */
+                            return $awardees->ofAwards([
+                                (int) $this->getOwnerRecord()->getKey(),
+                            ]);
+                        },
+                    ),
+                ),
                 TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))
@@ -115,7 +134,8 @@ class AwardeesRelationManager extends RelationManager
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
         if ($pageClass === ViewAward::class) {
-            return $ownerRecord->awardees()->exists();
+            /** @var Award $ownerRecord */
+            return $ownerRecord->awardeesQuery()->exists();
         }
 
         return true;

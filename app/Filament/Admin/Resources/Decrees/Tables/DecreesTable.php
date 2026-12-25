@@ -35,6 +35,7 @@ class DecreesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->persistInSession()
             ->recordUrl(fn (Decree $record): string => DecreeResource::getUrl(
                 'view',
                 ['record' => $record],

@@ -26,6 +26,10 @@ class AwardsTable
             ->paginationMode(PaginationMode::Cursor)
             ->searchDebounce('750ms')
             ->defaultSort('sort')
+            ->modifyQueryUsing(function (Builder $query): Builder {
+                /** @var Builder<Award> $query */
+                return $query->withAwardeeCounts();
+            })
             ->recordUrl(fn (Award $record): string => AwardResource::getUrl('view', ['record' => $record]))
             ->columns([
                 ViewColumn::make('image_path')
@@ -53,11 +57,6 @@ class AwardsTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('awardees_count')
                     ->label(__('Awardees'))
-                    ->counts([
-                        'awardees',
-                        'awardees as posthumous_awardees_count' => fn (Builder $query
-                        ): Builder => $query->where('is_posthumous', true),
-                    ])
                     ->url(fn ($state, Award $record): ?string => $state > 0 ? AwardeeResource::getFilteredIndexUrl([
                         'award' => [$record->getKey()],
                     ]) : null)

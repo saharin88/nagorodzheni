@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -162,6 +163,9 @@ class Award extends Model
     /**
      * Expand selected award IDs with their historical predecessors.
      *
+     * The expansion is directional: a historical predecessor is counted under its
+     * current successor, while the historical award itself keeps only its own records.
+     *
      * @param  list<int>  $awardIds
      * @return list<int>
      */
@@ -183,6 +187,52 @@ class Award extends Model
             ->all();
 
         return array_values(array_unique([...$awardIds, ...$predecessorIds]));
+    }
+
+    /**
+     * Query the awardees of the award together with its historical predecessors.
+     *
+     * @return Builder<Awardee>
+     */
+    public function awardeesQuery(): Builder
+    {
+        return Awardee::query()->ofAwards([(int) $this->getKey()]);
+    }
+
+    /**
+     * Select the effective awardee counts of every award.
+     *
+     * A current award counts the awardees of its historical predecessors as well,
+     * while a historical award counts only the records conferred by itself.
+     *
+     * @param  Builder<Award>  $query
+     */
+    #[Scope]
+    protected function withAwardeeCounts(Builder $query): void
+    {
+        $effectiveCount = static function (bool $posthumousOnly = false): Builder {
+            return Awardee::query()
+                ->selectRaw('COUNT(*)')
+                ->when(
+                    $posthumousOnly,
+                    fn (Builder $awardees): Builder => $awardees->where('awardees.is_posthumous', true),
+                )
+                ->where(function (Builder $awardees): void {
+                    $awardees
+                        ->whereColumn('awardees.award_id', 'awards.id')
+                        ->orWhereIn('awardees.award_id', static function (QueryBuilder $predecessors): void {
+                            $predecessors
+                                ->select('predecessor_awards.id')
+                                ->from('awards as predecessor_awards')
+                                ->whereColumn('predecessor_awards.successor_id', 'awards.id');
+                        });
+                });
+        };
+
+        $query
+            ->addSelect('awards.*')
+            ->selectSub($effectiveCount(), 'awardees_count')
+            ->selectSub($effectiveCount(true), 'posthumous_awardees_count');
     }
 
     /**
