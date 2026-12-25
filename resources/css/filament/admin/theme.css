@@ -29,6 +29,14 @@
     flex: initial;
 }
 
+.fi-ta-group-header > div {
+    @apply flex-1;
+}
+
+.fi-ta-group-header .fi-ta-group-heading {
+    @apply text-center;
+}
+
 @media (max-width: 767px) {
     .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell,
     .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell .fi-ta-cell-content,

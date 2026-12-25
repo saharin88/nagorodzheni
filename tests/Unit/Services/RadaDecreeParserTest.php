@@ -37,7 +37,7 @@ it('parses the awardee of the 1998 Hero of Ukraine decree', function () {
     expect($awardees)->toHaveCount(1)
         ->and($awardees[0]['full_name'])->toBe('Патона Бориса Євгеновича')
         ->and($awardees[0]['rank'])->toContain('президента Національної академії наук України')
-        ->and($awardees[0]['award'])->toBe('звання Герой України')
+        ->and($awardees[0]['award'])->toBe('відзнака Президента України «Герой України»')
         ->and($awardees[0]['is_posthumous'])->toBeFalse();
 });
 
@@ -51,7 +51,30 @@ it('parses the old columnar list of honorary titles', function () {
     expect($awardees)->toHaveCount(35)
         ->and($awardees[0]['full_name'])->toBe('Антощенку Володимиру Петровичу')
         ->and($awardees[0]['rank'])->toStartWith('начальникові будівельно-монтажного управління')
-        ->and($awardees[0]['award'])->toBe('почесне звання «Заслужений будівельник України»');
+        ->and($awardees[0]['award'])->toBe('почесне звання «Заслужений будівельник України» (до 16.03.2000)')
+        ->and(collect($awardees)->groupBy('award')->map->count()->all())->toBe([
+            'почесне звання «Заслужений будівельник України» (до 16.03.2000)' => 30,
+            'почесне звання «Заслужений працівник промисловості України» (до 16.03.2000)' => 2,
+            'почесне звання «Заслужений машинобудівник України» (до 16.03.2000)' => 1,
+            'почесне звання «Заслужений працівник транспорту України» (до 16.03.2000)' => 2,
+        ]);
+});
+
+it('reads the honorary title heading split across the lines of the old columnar list', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/732/98';
+
+    fakeRadaDecreeHtml(decreeFixture('rada_732_98.html'));
+
+    $awardees = collect(app(DecreeAwardeeParser::class)->getAwardees($url));
+
+    $smyvina = $awardees->firstWhere('full_name', 'Смивіну Едуарду Юхимовичу');
+    $yepishyna = $awardees->firstWhere('full_name', 'Єпішиній Марії Християнівні');
+
+    expect($awardees)->toHaveCount(7)
+        ->and($smyvina['rank'])->toBe('старшому кранівникові')
+        ->and($smyvina['award'])->toBe('почесне звання «Заслужений працівник транспорту України» (до 16.03.2000)')
+        ->and($yepishyna['rank'])->toBe('завідувачу дитячого дошкільного закладу')
+        ->and($yepishyna['award'])->toBe('почесне звання «Заслужений працівник народної освіти України» (до 16.03.2000)');
 });
 
 it('parses the old order and medal decree', function () {
@@ -67,7 +90,7 @@ it('parses the old order and medal decree', function () {
         ->and($awardees[array_key_last($awardees)]['award'])->toBe('почесне звання «Заслужений працівник культури України»');
 });
 
-it('parses the 1998 mixed award decree and normalizes the order of Merit', function () {
+it('parses the 1998 mixed award decree and keeps the historical order of Merit', function () {
     $url = 'https://zakon.rada.gov.ua/laws/show/1421/98';
 
     fakeRadaDecreeHtml(decreeFixture('rada_1421_98.html'));
@@ -76,7 +99,7 @@ it('parses the 1998 mixed award decree and normalizes the order of Merit', funct
 
     expect($awardees)->toHaveCount(17)
         ->and($awardees[0]['full_name'])->toBe('Орленка Петра Федоровича')
-        ->and($awardees[0]['award'])->toBe('орден «За заслуги» ІІІ ступеня');
+        ->and($awardees[0]['award'])->toBe('відзнака Президента України – орден «За заслуги» ІІІ ступеня');
 });
 
 it('parses the 1992 state prize decree', function () {

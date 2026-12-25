@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Decrees\RelationManagers;
 
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
+use App\Filament\Concerns\GroupsAwardeesByAward;
 use App\Filament\Concerns\MarksAwardeesWithProfiles;
 use App\Filament\User\Resources\Awards\AwardResource as UserAwardResource;
 use App\Models\Award;
@@ -10,15 +11,18 @@ use App\Models\Awardee;
 use App\Models\Decree;
 use Filament\Actions\EditAction;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 
 class AwardeesRelationManager extends RelationManager
 {
+    use GroupsAwardeesByAward;
     use MarksAwardeesWithProfiles;
 
     protected static string $relationship = 'awardees';
@@ -35,6 +39,12 @@ class AwardeesRelationManager extends RelationManager
 
         return $table
             ->heading(null)
+            ->defaultGroup(self::awardGroup(
+                awardResource: UserAwardResource::class,
+                panel: 'user',
+                shouldOpenInNewTab: true,
+            ))
+            ->paginated([5, 10, 25, 50, 100, 500, 1000])
             ->defaultSort('full_name')
             ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl(
                 'edit',
@@ -47,36 +57,23 @@ class AwardeesRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('rank')
                     ->label(__('Rank'))
-                    ->alignCenter()
-                    ->limit(length: 30)
-                    ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
+                    ->alignJustify()
+                    ->wrap()
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—')
-                    ->toggleable(),
-                self::markWithProfile(
-                    TextColumn::make('full_name')
-                        ->label(__('Awardee full name'))
-                        ->suffix(fn (Awardee $record): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
-                        ->searchable()
-                        ->sortable(),
-                    showUnpublishedProfiles: true,
-                ),
-                TextColumn::make('full_name_nominative')
-                    ->label(__('Awardee full name (nominative case)'))
-                    ->placeholder('—')
+                    ->placeholder('—'),
+                TextColumn::make('full_name')
+                    ->label(__('Awardee full name'))
+                    ->weight(FontWeight::Bold)
+                    ->formatStateUsing(fn (Awardee $record): HtmlString => new HtmlString(
+                        e($record->full_name).($record->is_posthumous
+                            ? ' <span class="font-normal text-gray-500 dark:text-gray-400">'.e(__('(posthumous)')).'</span>'
+                            : ''
+                        )
+                    ))
                     ->searchable()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('award.name')
-                    ->label(__('Award'))
-                    ->url(fn (Awardee $record): string => UserAwardResource::getUrl(
-                        'view',
-                        ['record' => $record->award],
-                        panel: 'user',
-                    ), shouldOpenInNewTab: true)
-                    ->color('primary')
-                    ->toggleable(),
+                    ->alignStart()
+                    ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('award')

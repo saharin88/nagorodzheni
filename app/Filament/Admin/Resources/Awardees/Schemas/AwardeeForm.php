@@ -74,7 +74,7 @@ class AwardeeForm
                             ->required(),
                         Select::make('award_id')
                             ->label(__('Award'))
-                            ->relationship('award', 'name')
+                            ->relationship('award', 'name', fn ($query) => $query->orderBy('sort'))
                             ->searchable()
                             ->preload()
                             ->required(),

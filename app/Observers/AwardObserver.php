@@ -11,6 +11,15 @@ class AwardObserver
         private readonly AwardSlugGenerator $slugGenerator,
     ) {}
 
+    public function creating(Award $award): void
+    {
+        if ($award->isDirty('sort')) {
+            return;
+        }
+
+        $award->sort = (int) Award::query()->max('sort') + 1;
+    }
+
     public function saving(Award $award): void
     {
         if (filled($award->slug)) {

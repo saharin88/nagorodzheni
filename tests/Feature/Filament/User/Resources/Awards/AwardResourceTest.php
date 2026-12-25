@@ -28,7 +28,9 @@ it('lists the awards without any mutation actions', function () {
         ->assertActionDoesNotExist('create')
         ->assertActionDoesNotExist(TestAction::make('edit')->table($award))
         ->assertActionDoesNotExist(TestAction::make('delete')->table($award))
+        ->assertActionDoesNotExist(TestAction::make('moveToEndOfSort')->table($award))
         ->assertActionDoesNotExist(TestAction::make('mergeAwards')->table()->bulk())
+        ->assertActionDoesNotExist(TestAction::make('moveToEndOfSort')->table()->bulk())
         ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
 });
 

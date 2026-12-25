@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Resources\Decrees\RelationManagers;
 
+use App\Filament\Concerns\GroupsAwardeesByAward;
 use App\Filament\Concerns\MarksAwardeesWithProfiles;
 use App\Filament\Concerns\RecoversFromStaleCursor;
 use App\Filament\User\Resources\Awardees\AwardeeResource;
@@ -11,6 +12,7 @@ use App\Models\Awardee;
 use App\Models\Decree;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
+use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
@@ -18,6 +20,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 
 /**
  * Lists the awardees of a single decree for the visitors of the public panel.
@@ -27,6 +30,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AwardeesRelationManager extends RelationManager
 {
+    use GroupsAwardeesByAward;
     use MarksAwardeesWithProfiles;
     use RecoversFromStaleCursor;
     use RestrictsFileUploadsToSchemaComponents;
@@ -53,6 +57,9 @@ class AwardeesRelationManager extends RelationManager
             ->paginationMode(PaginationMode::Cursor)
             ->searchDebounce('750ms')
             ->heading(null)
+            ->defaultGroup(self::awardGroup(
+                awardResource: AwardResource::class,
+            ))
             ->recordTitleAttribute('full_name')
             ->defaultSort('full_name')
             ->recordUrl(fn (Awardee $record): string => AwardeeResource::getUrl('view', ['record' => $record]))
@@ -60,32 +67,23 @@ class AwardeesRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('rank')
                     ->label(__('Rank'))
-                    ->alignCenter()
-                    ->limit(length: 30)
-                    ->tooltip(fn (?string $state): ?string => mb_strlen($state ?? '') > 30 ? $state : null)
+                    ->alignJustify()
+                    ->wrap()
                     ->searchable()
                     ->sortable()
-                    ->placeholder('—')
-                    ->toggleable(),
-                self::markWithProfile(
-                    TextColumn::make('full_name')
-                        ->label(__('Awardee full name'))
-                        ->searchable()
-                        ->sortable(),
-                ),
-                TextColumn::make('full_name_nominative')
-                    ->label(__('Awardee full name (nominative case)'))
-                    ->placeholder('—')
+                    ->placeholder('—'),
+                TextColumn::make('full_name')
+                    ->label(__('Awardee full name'))
+                    ->weight(FontWeight::Bold)
+                    ->formatStateUsing(fn (Awardee $record): HtmlString => new HtmlString(
+                        e($record->full_name).($record->is_posthumous
+                            ? ' <span class="font-normal text-gray-500 dark:text-gray-400">'.e(__('(posthumous)')).'</span>'
+                            : ''
+                        )
+                    ))
                     ->searchable()
-                    // A cursor cannot resume a nullable column: the comparison the
-                    // next page needs would be made against NULL.
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('award.name')
-                    ->label(__('Award'))
-                    ->url(fn (Awardee $record): string => AwardResource::getUrl('view', ['record' => $record->award]))
-                    ->color('primary')
-                    ->suffix(fn (Awardee $record): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
-                    ->toggleable(),
+                    ->alignStart()
+                    ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('award')

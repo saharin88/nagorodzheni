@@ -25,6 +25,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Support\Uri;
+use Livewire\Livewire;
 
 use function Pest\Livewire\livewire;
 
@@ -800,4 +801,168 @@ it('creates a profile from Wikipedia with the awardee page action', function () 
     $component->call('save')->assertHasNoFormErrors();
 
     expect($awardee->fresh()->profile?->is($profile))->toBeTrue();
+});
+
+it('passes the selected decree and award filters to the create page link', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    livewire(ListAwardees::class)
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create'))
+        ->filterTable('decree', $decree->getKey())
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create', [
+            CreateAwardee::DECREE_QUERY_PARAMETER => $decree->getKey(),
+        ]))
+        ->filterTable('award', $award->getKey())
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create', [
+            CreateAwardee::DECREE_QUERY_PARAMETER => $decree->getKey(),
+            CreateAwardee::AWARD_QUERY_PARAMETER => $award->getKey(),
+        ]));
+});
+
+it('does not pass a filter with multiple selected values to the create page link', function () {
+    $firstDecree = Decree::factory()->create();
+    $secondDecree = Decree::factory()->create();
+    $firstAward = Award::factory()->create();
+    $secondAward = Award::factory()->create();
+
+    livewire(ListAwardees::class)
+        ->filterTable('decree', [$firstDecree->getKey(), $secondDecree->getKey()])
+        ->filterTable('award', $firstAward->getKey())
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create', [
+            CreateAwardee::AWARD_QUERY_PARAMETER => $firstAward->getKey(),
+        ]))
+        ->filterTable('decree', $firstDecree->getKey())
+        ->filterTable('award', [$firstAward->getKey(), $secondAward->getKey()])
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create', [
+            CreateAwardee::DECREE_QUERY_PARAMETER => $firstDecree->getKey(),
+        ]))
+        ->filterTable('decree', [$firstDecree->getKey(), $secondDecree->getKey()])
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create'));
+});
+
+it('passes filters restored from the list query string to the create page link', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    Livewire::withQueryParams([
+        'filters' => [
+            'decree' => ['values' => [$decree->getKey()]],
+            'award' => ['values' => [$award->getKey()]],
+        ],
+    ])->test(ListAwardees::class)
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create', [
+            CreateAwardee::DECREE_QUERY_PARAMETER => $decree->getKey(),
+            CreateAwardee::AWARD_QUERY_PARAMETER => $award->getKey(),
+        ]));
+});
+
+it('passes filters restored from the session to the create page link', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    livewire(ListAwardees::class)
+        ->filterTable('decree', $decree->getKey())
+        ->filterTable('award', $award->getKey());
+
+    Livewire::withQueryParams([])->test(ListAwardees::class)
+        ->assertActionHasUrl(CreateAction::class, AwardeeResource::getUrl('create', [
+            CreateAwardee::DECREE_QUERY_PARAMETER => $decree->getKey(),
+            CreateAwardee::AWARD_QUERY_PARAMETER => $award->getKey(),
+        ]));
+});
+
+it('prefills the decree and award fields from the create page query parameters', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    Livewire::withQueryParams([
+        CreateAwardee::DECREE_QUERY_PARAMETER => $decree->getKey(),
+        CreateAwardee::AWARD_QUERY_PARAMETER => $award->getKey(),
+    ])->test(CreateAwardee::class)
+        ->assertSchemaStateSet([
+            'decree_id' => $decree->getKey(),
+            'award_id' => $award->getKey(),
+        ]);
+});
+
+it('prefills only the filtered create form field', function (string $parameter, string $field, string $otherField) {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+    $selectedId = $field === 'decree_id' ? $decree->getKey() : $award->getKey();
+
+    Livewire::withQueryParams([$parameter => $selectedId])
+        ->test(CreateAwardee::class)
+        ->assertSchemaStateSet([
+            $field => $selectedId,
+            $otherField => null,
+        ]);
+})->with([
+    'decree' => [CreateAwardee::DECREE_QUERY_PARAMETER, 'decree_id', 'award_id'],
+    'award' => [CreateAwardee::AWARD_QUERY_PARAMETER, 'award_id', 'decree_id'],
+]);
+
+it('ignores invalid create page filter query parameters', function () {
+    Livewire::withQueryParams([
+        CreateAwardee::DECREE_QUERY_PARAMETER => 'not-an-id',
+        CreateAwardee::AWARD_QUERY_PARAMETER => [1],
+    ])->test(CreateAwardee::class)
+        ->assertSchemaStateSet([
+            'decree_id' => null,
+            'award_id' => null,
+        ]);
+
+    Livewire::withQueryParams([
+        CreateAwardee::DECREE_QUERY_PARAMETER => 999_999_999,
+        CreateAwardee::AWARD_QUERY_PARAMETER => 999_999_999,
+    ])->test(CreateAwardee::class)
+        ->assertSchemaStateSet([
+            'decree_id' => null,
+            'award_id' => null,
+        ]);
+});
+
+it('allows changing prefilled create form values before saving', function () {
+    $decree = Decree::factory()->create();
+    $prefilledAward = Award::factory()->create();
+    $selectedAward = Award::factory()->create();
+
+    Livewire::withQueryParams([
+        CreateAwardee::DECREE_QUERY_PARAMETER => $decree->getKey(),
+        CreateAwardee::AWARD_QUERY_PARAMETER => $prefilledAward->getKey(),
+    ])->test(CreateAwardee::class)
+        ->fillForm([
+            'full_name' => 'Сидоренко Сидір Сидорович',
+            'rank' => 'полковник',
+            'award_id' => $selectedAward->getKey(),
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $this->assertDatabaseHas('awardees', [
+        'full_name' => 'Сидоренко Сидір Сидорович',
+        'rank' => 'полковник',
+        'decree_id' => $decree->getKey(),
+        'award_id' => $selectedAward->getKey(),
+    ]);
+});
+
+it('does not apply create page filter query parameters to the edit page', function () {
+    $originalDecree = Decree::factory()->create();
+    $originalAward = Award::factory()->create();
+    $filterDecree = Decree::factory()->create();
+    $filterAward = Award::factory()->create();
+    $awardee = Awardee::factory()->create([
+        'decree_id' => $originalDecree->getKey(),
+        'award_id' => $originalAward->getKey(),
+    ]);
+
+    Livewire::withQueryParams([
+        CreateAwardee::DECREE_QUERY_PARAMETER => $filterDecree->getKey(),
+        CreateAwardee::AWARD_QUERY_PARAMETER => $filterAward->getKey(),
+    ])->test(EditAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->assertSchemaStateSet([
+            'decree_id' => $originalDecree->getKey(),
+            'award_id' => $originalAward->getKey(),
+        ]);
 });

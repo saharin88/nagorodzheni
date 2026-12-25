@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\AwardType;
-use App\Filament\User\Resources\Awardees\AwardeeResource;
 use App\Filament\User\Resources\Awards\AwardResource;
 use App\Filament\User\Resources\Decrees\DecreeResource;
 use App\Filament\User\Resources\Decrees\Pages\ListDecrees;
@@ -109,23 +108,6 @@ it('counts every awardee of the decree on its page', function () {
     expect($html)->toMatch('/fi-numeric[\s\S]*?<\/svg>\s*3\s*<\/div>/u');
 });
 
-it('links a decree award breakdown to the awardees filtered by award and decree', function () {
-    $decree = Decree::factory()->create(['number' => '875/2026']);
-    $award = Award::factory()->create(['name' => 'Орден «За мужність» III ступеня']);
-
-    Awardee::factory()->for($decree, 'decree')->for($award, 'award')->create();
-
-    $expectedUrl = AwardeeResource::getFilteredIndexUrl([
-        'award' => [$award->getKey()],
-        'decree' => [$decree->getKey()],
-    ]);
-
-    livewire(ViewDecree::class, ['record' => $decree->getRouteKey()])
-        ->assertOk()
-        ->assertSeeHtml('href="'.e($expectedUrl).'"')
-        ->assertSee($award->name);
-});
-
 it('names the posthumous part of the total awardees on the decree page', function () {
     $decree = Decree::factory()->create(['number' => '875/2026']);
     Awardee::factory()->count(3)->for($decree, 'decree')->create();
@@ -183,6 +165,77 @@ it('lists only the awardees of the decree without mutation actions', function ()
         ->assertActionDoesNotExist(TestAction::make('edit')->table($awardees->first()))
         ->assertActionDoesNotExist(TestAction::make('delete')->table($awardees->first()))
         ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
+});
+
+it('groups the awardees of a decree by award in the relation manager', function () {
+    $decree = Decree::factory()->create();
+    $firstAward = Award::factory()->create(['name' => 'орден «За заслуги» III ступеня', 'sort' => 20]);
+    $secondAward = Award::factory()->create(['name' => 'медаль «За військову службу»', 'sort' => 10]);
+
+    $firstAwardee = Awardee::factory()->for($decree, 'decree')->for($firstAward, 'award')->create([
+        'full_name' => 'Яків Якович',
+    ]);
+    $secondAwardeeLater = Awardee::factory()->for($decree, 'decree')->for($secondAward, 'award')->create([
+        'full_name' => 'Яна Янівна',
+    ]);
+    $secondAwardeeEarlier = Awardee::factory()->for($decree, 'decree')->for($secondAward, 'award')->create([
+        'full_name' => 'Анна Андріївна',
+    ]);
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])->assertOk();
+
+    $group = $component->instance()->getTableGrouping();
+    $groupTitle = (string) $group?->getTitle($firstAwardee, (string) $firstAward->getKey());
+    $expectedUrl = AwardResource::getUrl('view', ['record' => $firstAward]);
+
+    expect($group?->getColumn())->toBe('award.name')
+        ->and($group?->isTitlePrefixedWithLabel())->toBeFalse()
+        ->and($groupTitle)->toContain('Орден «За заслуги» III ступеня')
+        ->and($groupTitle)->toContain('href="'.e($expectedUrl).'"');
+
+    $component
+        ->assertSee('Орден «За заслуги» III ступеня')
+        ->assertSeeHtml('href="'.e($expectedUrl).'"')
+        ->assertDontSee('Нагорода:')
+        ->assertCanSeeTableRecords([$secondAwardeeEarlier, $secondAwardeeLater, $firstAwardee], inOrder: true);
+});
+
+it('continues grouped awardees across cursor pages', function () {
+    $decree = Decree::factory()->create();
+    $firstAward = Award::factory()->create(['name' => 'Перша нагорода', 'sort' => 1]);
+    $secondAward = Award::factory()->create(['name' => 'Друга нагорода', 'sort' => 2]);
+
+    $firstAwardAwardees = collect(range(1, 11))->map(fn (int $index): Awardee => Awardee::factory()
+        ->for($decree, 'decree')
+        ->for($firstAward, 'award')
+        ->create(['full_name' => sprintf('Нагороджений %02d', $index)]));
+    $secondAwardAwardee = Awardee::factory()
+        ->for($decree, 'decree')
+        ->for($secondAward, 'award')
+        ->create(['full_name' => 'Нагороджений 12']);
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])->assertOk();
+
+    $paginator = $component->instance()->getTableRecords();
+
+    expect($paginator)->toBeInstanceOf(CursorPaginator::class);
+
+    $nextCursor = $paginator->nextCursor();
+
+    expect($nextCursor)->not->toBeNull();
+
+    $component
+        ->set('paginators.'.$component->instance()->getTablePaginationPageName(), $nextCursor->encode())
+        ->loadTable()
+        ->assertOk()
+        ->assertCanSeeTableRecords([$firstAwardAwardees->last(), $secondAwardAwardee])
+        ->assertCanNotSeeTableRecords([$firstAwardAwardees->first()]);
 });
 
 it('opens the awardees table on the first page when the cursor is older than the sort order', function () {

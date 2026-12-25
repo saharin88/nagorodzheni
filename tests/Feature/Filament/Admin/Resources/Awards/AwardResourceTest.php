@@ -53,6 +53,86 @@ it('creates an award from the create page', function () {
     ]);
 });
 
+it('appends a newly created award to the end of the sort order', function () {
+    Award::factory()->create(['sort' => 5]);
+    Award::factory()->create(['sort' => 12]);
+
+    livewire(CreateAward::class)
+        ->fillForm([
+            'name' => 'Герой України',
+            'type' => AwardType::HeroOfUkraine->value,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Award::query()->where('name', 'Герой України')->sole()->sort)->toBe(13);
+});
+
+it('places a newly created award after the selected award', function () {
+    $currentAward = Award::factory()->create(['sort' => 20]);
+    $historicalAward = Award::factory()->create([
+        'name' => 'Орден «За мужність» ІІІ ступеня',
+        'sort' => 10,
+        'successor_id' => $currentAward->getKey(),
+    ]);
+
+    livewire(CreateAward::class)
+        ->fillForm([
+            'name' => 'Герой України',
+            'type' => AwardType::HeroOfUkraine->value,
+            'place_after_id' => $historicalAward->getKey(),
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $createdAward = Award::query()->where('name', 'Герой України')->sole();
+
+    expect($historicalAward->refresh()->sort)->toBe(0)
+        ->and($createdAward->sort)->toBe(1)
+        ->and($currentAward->refresh()->sort)->toBe(2);
+});
+
+it('shows the current predecessor award in the place after field', function () {
+    $firstAward = Award::factory()->create(['sort' => 10]);
+    $secondAward = Award::factory()->create(['sort' => 20]);
+
+    livewire(EditAward::class, ['record' => $secondAward->getRouteKey()])
+        ->assertSchemaStateSet([
+            'place_after_id' => $firstAward->getKey(),
+        ]);
+
+    livewire(EditAward::class, ['record' => $firstAward->getRouteKey()])
+        ->assertSchemaStateSet([
+            'place_after_id' => null,
+        ]);
+});
+
+it('places an edited award after the selected award', function () {
+    $firstAward = Award::factory()->create(['sort' => 10]);
+    $secondAward = Award::factory()->create(['sort' => 20]);
+    $thirdAward = Award::factory()->create(['sort' => 30]);
+
+    livewire(EditAward::class, ['record' => $thirdAward->getRouteKey()])
+        ->fillForm(['place_after_id' => $firstAward->getKey()])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($firstAward->refresh()->sort)->toBe(0)
+        ->and($thirdAward->refresh()->sort)->toBe(1)
+        ->and($secondAward->refresh()->sort)->toBe(2);
+});
+
+it('rejects placing an award after itself in the form', function () {
+    $award = Award::factory()->create(['sort' => 10]);
+
+    livewire(EditAward::class, ['record' => $award->getRouteKey()])
+        ->fillForm(['place_after_id' => $award->getKey()])
+        ->call('save')
+        ->assertHasFormErrors(['place_after_id']);
+
+    expect($award->refresh()->sort)->toBe(10);
+});
+
 it('shows the create page heading in the correct grammatical case', function () {
     $this->get(AwardResource::getUrl('create'))
         ->assertOk()
@@ -329,6 +409,55 @@ it('offers the award merging bulk action', function () {
     livewire(ListAwards::class)
         ->assertActionExists(TestAction::make('mergeAwards')->table()->bulk())
         ->assertActionHasLabel(TestAction::make('mergeAwards')->table()->bulk(), 'Об\'єднати нагороди');
+});
+
+it('offers the move to end of sorting actions', function () {
+    $award = Award::factory()->create();
+
+    livewire(ListAwards::class)
+        ->assertActionExists(TestAction::make('moveToEndOfSort')->table($award))
+        ->assertActionHasLabel(TestAction::make('moveToEndOfSort')->table($award), 'Перемістити в кінець сортування')
+        ->assertActionExists(TestAction::make('moveToEndOfSort')->table()->bulk())
+        ->assertActionHasLabel(TestAction::make('moveToEndOfSort')->table()->bulk(), 'Перемістити в кінець сортування');
+});
+
+it('moves the selected awards to the end of the sort order', function () {
+    $firstAward = Award::factory()->create(['sort' => 1]);
+    $secondAward = Award::factory()->create(['sort' => 5]);
+    $thirdAward = Award::factory()->create(['sort' => 10]);
+    $fourthAward = Award::factory()->create(['sort' => 15]);
+
+    livewire(ListAwards::class)
+        ->selectTableRecords([$thirdAward, $firstAward])
+        ->callAction(TestAction::make('moveToEndOfSort')->table()->bulk())
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title('Нагороди переміщено')
+                ->body('Переміщено нагород: 2'),
+        );
+
+    expect($firstAward->refresh()->sort)->toBe(16)
+        ->and($thirdAward->refresh()->sort)->toBe(17)
+        ->and($secondAward->refresh()->sort)->toBe(5)
+        ->and($fourthAward->refresh()->sort)->toBe(15);
+});
+
+it('moves a single award to the end of the sort order from the row action', function () {
+    $firstAward = Award::factory()->create(['sort' => 1]);
+    $secondAward = Award::factory()->create(['sort' => 2]);
+
+    livewire(ListAwards::class)
+        ->callAction(TestAction::make('moveToEndOfSort')->table($firstAward))
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title('Нагороди переміщено')
+                ->body('Переміщено нагород: 1'),
+        );
+
+    expect($firstAward->refresh()->sort)->toBe(3)
+        ->and($secondAward->refresh()->sort)->toBe(2);
 });
 
 it('merges the selected awards into the one with the most awardees', function () {

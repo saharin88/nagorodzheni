@@ -256,7 +256,12 @@ class RadaDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
 
         $prizeAwardName = $this->resolvePrizeAwardName($haystack, $document);
 
-        return $this->awardeeBlockParser->getAwardeesFromBlocks($blocks, $decreeUrl, $prizeAwardName);
+        return $this->awardeeBlockParser->getAwardeesFromBlocks(
+            $blocks,
+            $decreeUrl,
+            $prizeAwardName,
+            $this->getDecreeDate($decreeUrl),
+        );
     }
 
     private function resolvePrizeAwardName(string $haystack, HTMLDocument $document): ?string
@@ -285,8 +290,8 @@ class RadaDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
     {
         return array_map(
             static fn (string $block): string => (string) preg_replace(
-                '/відзнакою\s+Президента\s+України\s*(?:[–—-]\s*)?["«“„]?Герой\s+України["»“”„]?/ui',
-                'звання Герой України',
+                '/відзнакою\s+Президента\s+України\s*(?:[–—-]\s*)?["«“„]?Герой\s+України["»“”„]?(?:\s+з\s+(?:врученням|удостоєнням)\s+ордена\s+(?:Держави|["«“„]?Золота\s+Зірка["»“”„]?))?/ui',
+                'відзнакою Президента України «Герой України»',
                 $block,
             ),
             $blocks,
@@ -357,6 +362,7 @@ class RadaDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
         $lines = explode("\n", $text);
 
         $paragraphLines = [];
+        $headingLines = [];
         $entryName = [];
         $entryRank = [];
         $rankColumn = null;
@@ -371,8 +377,33 @@ class RadaDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
             if ($this->isSignatureLine($trimmed)) {
                 $this->flushEntry($entryName, $entryRank, $blocks);
                 $this->flushParagraphLines($paragraphLines, $blocks);
+                $this->flushHeadingLines($headingLines, $blocks);
 
                 break;
+            }
+
+            if ($headingLines !== []) {
+                $headingLines[] = $trimmed;
+
+                if ($this->endsHonoraryTitleHeading($trimmed)) {
+                    $this->flushHeadingLines($headingLines, $blocks);
+                }
+
+                continue;
+            }
+
+            if ($this->startsHonoraryTitleHeading($trimmed)) {
+                $this->flushEntry($entryName, $entryRank, $blocks);
+                $this->flushParagraphLines($paragraphLines, $blocks);
+                $rankColumn = null;
+
+                $headingLines[] = $trimmed;
+
+                if ($this->endsHonoraryTitleHeading($trimmed)) {
+                    $this->flushHeadingLines($headingLines, $blocks);
+                }
+
+                continue;
             }
 
             if (preg_match('/^\s*(?<surname>[А-ЯІЇЄҐ][А-ЯІЇЄҐ’\'`-]+)[ \t]+(?<rank>-\s*.*)$/u', $line, $entry, PREG_OFFSET_CAPTURE) === 1) {
@@ -420,6 +451,34 @@ class RadaDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
 
         $this->flushEntry($entryName, $entryRank, $blocks);
         $this->flushParagraphLines($paragraphLines, $blocks);
+        $this->flushHeadingLines($headingLines, $blocks);
+    }
+
+    private function startsHonoraryTitleHeading(string $line): bool
+    {
+        return preg_match(
+            '/^["«“„‟]\s*(?:ЗАСЛУЖЕН|НАРОДН|МАТИ-ГЕРОЇНЯ|ПОЧЕСН)/ui',
+            ltrim($line),
+        ) === 1;
+    }
+
+    private function endsHonoraryTitleHeading(string $line): bool
+    {
+        return preg_match('/["»“”„‟]\s*$/u', $line) === 1;
+    }
+
+    /**
+     * @param  list<string>  $headingLines
+     * @param  list<string>  $blocks
+     */
+    private function flushHeadingLines(array &$headingLines, array &$blocks): void
+    {
+        if ($headingLines === []) {
+            return;
+        }
+
+        $this->appendBlock($blocks, Str::squish(implode(' ', $headingLines)));
+        $headingLines = [];
     }
 
     /**

@@ -256,3 +256,175 @@ it('reuses an award stored in another spelling instead of creating a duplicate',
         ->and(Award::query()->sole()->is($storedAward))->toBeTrue()
         ->and($storedAward->awardees()->count())->toBe(1);
 });
+
+it('links the pre-2000 award wording to the historical award and the modern wording to the successor', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+
+    $modernOrder = Award::factory()->create([
+        'name' => 'орден «За заслуги» ІІІ ступеня',
+        'type' => AwardType::Order,
+    ]);
+    $historicalOrder = Award::factory()->create([
+        'name' => 'відзнака Президента України – орден «За заслуги» III ступеня',
+        'type' => AwardType::Order,
+        'successor_id' => $modernOrder->getKey(),
+    ]);
+    $modernHero = Award::factory()->create([
+        'name' => 'звання Герой України',
+        'type' => AwardType::HeroOfUkraine,
+    ]);
+    $historicalHero = Award::factory()->create([
+        'name' => 'відзнака Президента України «Герой України»',
+        'type' => AwardType::HeroOfUkraine,
+        'successor_id' => $modernHero->getKey(),
+    ]);
+
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([
+            [
+                'full_name' => 'ІСТОРИЧНОГО Нагороду Отримав',
+                'rank' => 'директора',
+                'award' => 'відзнакою Президента України - орденом "За заслуги" III ступеня',
+                'is_posthumous' => false,
+            ],
+            [
+                'full_name' => 'СУЧАСНОГО Нагороду Отримав',
+                'rank' => 'директора',
+                'award' => 'орденом «За заслуги» ІІІ ступеня',
+                'is_posthumous' => false,
+            ],
+            [
+                'full_name' => 'ІСТОРИЧНОГО Героя Отримав',
+                'rank' => 'голову',
+                'award' => 'відзнакою Президента України "Герой України" з врученням ордена Держави',
+                'is_posthumous' => false,
+            ],
+            [
+                'full_name' => 'СУЧАСНОГО Героя Отримав',
+                'rank' => 'голову',
+                'award' => 'звання Герой України',
+                'is_posthumous' => false,
+            ],
+        ]);
+
+    app(DecreeAwardeeImporter::class)->import($decree);
+
+    expect(Award::query()->count())->toBe(4);
+
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => 'ІСТОРИЧНОГО Нагороду Отримав',
+        'award_id' => $historicalOrder->getKey(),
+    ]);
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => 'СУЧАСНОГО Нагороду Отримав',
+        'award_id' => $modernOrder->getKey(),
+    ]);
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => 'ІСТОРИЧНОГО Героя Отримав',
+        'award_id' => $historicalHero->getKey(),
+    ]);
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => 'СУЧАСНОГО Героя Отримав',
+        'award_id' => $modernHero->getKey(),
+    ]);
+});
+
+it('creates a separate honorary title for the historical people education wording', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+
+    $modernTitle = Award::factory()->create([
+        'name' => 'почесне звання «Заслужений працівник освіти України»',
+        'type' => AwardType::HonoraryTitle,
+    ]);
+
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([[
+            'full_name' => 'ЄПІШИНІЙ Марії Християнівні',
+            'rank' => 'завідувачу дитячого дошкільного закладу',
+            'award' => 'почесне звання «Заслужений працівник народної освіти України» (до 16.03.2000)',
+            'is_posthumous' => false,
+        ]]);
+
+    app(DecreeAwardeeImporter::class)->import($decree);
+
+    $historicalTitle = Award::query()
+        ->where('name', 'почесне звання «Заслужений працівник народної освіти України» (до 16.03.2000)')
+        ->firstOrFail();
+
+    expect(Award::query()->count())->toBe(2)
+        ->and($historicalTitle->getKey())->not->toBe($modernTitle->getKey())
+        ->and($historicalTitle->type)->toBe(AwardType::HonoraryTitle);
+
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => 'ЄПІШИНІЙ Марії Християнівні',
+        'award_id' => $historicalTitle->getKey(),
+    ]);
+});
+
+it('creates a separate historical honorary title even when the title still exists in the current law', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+
+    $modernTitle = Award::factory()->create([
+        'name' => 'почесне звання «Заслужений працівник транспорту України»',
+        'type' => AwardType::HonoraryTitle,
+    ]);
+
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([[
+            'full_name' => 'ІШКОВУ Василю Степановичу',
+            'rank' => 'докерові-механізаторові',
+            'award' => 'почесне звання «Заслужений працівник транспорту України» (до 16.03.2000)',
+            'is_posthumous' => false,
+        ]]);
+
+    app(DecreeAwardeeImporter::class)->import($decree);
+
+    $historicalTitle = Award::query()
+        ->where('name', 'почесне звання «Заслужений працівник транспорту України» (до 16.03.2000)')
+        ->firstOrFail();
+
+    expect(Award::query()->count())->toBe(2)
+        ->and($historicalTitle->getKey())->not->toBe($modernTitle->getKey());
+
+    $this->assertDatabaseHas('awardees', [
+        'decree_id' => $decree->getKey(),
+        'full_name' => 'ІШКОВУ Василю Степановичу',
+        'award_id' => $historicalTitle->getKey(),
+    ]);
+});
+
+it('appends a newly imported award to the end of the sort order', function () {
+    $decree = Decree::factory()->create();
+    Queue::fake([InflectAwardeeNamesJob::class]);
+
+    Award::factory()->create(['sort' => 10]);
+    Award::factory()->create(['sort' => 25]);
+
+    $this->mock(DecreeAwardeeParser::class)
+        ->shouldReceive('getAwardees')
+        ->once()
+        ->andReturn([[
+            'full_name' => 'НОВА Нагорода Отримала',
+            'rank' => 'директора',
+            'award' => 'орденом «За заслуги» ІV ступеня',
+            'is_posthumous' => false,
+        ]]);
+
+    app(DecreeAwardeeImporter::class)->import($decree);
+
+    expect(Award::query()->where('name', 'орден «За заслуги» ІV ступеня')->sole()->sort)->toBe(26);
+});

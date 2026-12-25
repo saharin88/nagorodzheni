@@ -16,6 +16,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class AwardForm
 {
@@ -79,6 +80,21 @@ class AwardForm
                                     ->orderBy('sort')
                                     ->orderBy('name'),
                                 ignoreRecord: true,
+                            )
+                            ->searchable()
+                            ->preload()
+                            ->nullable()
+                            ->native(false),
+                        Select::make('place_after_id')
+                            ->label(__('Place after'))
+                            ->helperText(__('The award is placed right after the selected award in the sorting.'))
+                            ->options(fn (?Award $record): array => Award::query()
+                                ->when($record, fn (Builder $query): Builder => $query->whereKeyNot($record->getKey()))
+                                ->orderBy('sort')
+                                ->orderBy('id')
+                                ->pluck('name', 'id')
+                                ->map(fn (string $name): string => Str::ucfirst($name))
+                                ->all()
                             )
                             ->searchable()
                             ->preload()

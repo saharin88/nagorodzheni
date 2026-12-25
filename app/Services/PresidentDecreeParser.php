@@ -237,6 +237,14 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
     private const string HONORARY_TITLE_MARKER = '__honorary_title__';
 
     /**
+     * The date the Law of Ukraine "On State Awards of Ukraine" was adopted.
+     *
+     * The honorary titles the decrees conferred before it are separate awards rather
+     * than the titles the law lists.
+     */
+    private const string STATE_AWARDS_LAW_DATE = '2000-03-16';
+
+    /**
      * The corrected spellings of the honorary titles the site mistypes.
      *
      * @var array<string, string>
@@ -249,6 +257,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
         'заслужений працвник фізичної культури і спорту україни' => 'заслужений працівник фізичної культури і спорту україни',
         'заслужений працівник куль тури україни' => 'заслужений працівник культури україни',
         'заслужений працівник культури' => 'заслужений працівник культури україни',
+        'заслужений працівник народної осіти україни' => 'заслужений працівник народної освіти україни',
         'заслужений працівник фізичної культури та спорту україни' => 'заслужений працівник фізичної культури і спорту україни',
         'заслужений працівник фізічної культури і спорту україни' => 'заслужений працівник фізичної культури і спорту україни',
         'заслуженим машинобудівник україни' => 'заслужений машинобудівник україни',
@@ -637,8 +646,14 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
      * @param  list<string>  $blocks
      * @return list<array{full_name: string, rank: string, award: string, is_posthumous: bool}>
      */
-    public function getAwardeesFromBlocks(array $blocks, string $decreeUrl, ?string $prizeAwardName = null): array
-    {
+    public function getAwardeesFromBlocks(
+        array $blocks,
+        string $decreeUrl,
+        ?string $prizeAwardName = null,
+        ?CarbonImmutable $decreeDate = null,
+    ): array {
+        $isBeforeStateAwardsLaw = $decreeDate !== null
+            && $decreeDate->lt(CarbonImmutable::parse(self::STATE_AWARDS_LAW_DATE));
         $awardees = [];
         $award = '';
         $hasAwardStarted = false;
@@ -651,12 +666,15 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
             $text = $blocks[$index];
 
             if ($isHonoraryTitleSection && $this->isHonoraryTitleHeading($text)) {
-                $honoraryTitle = $this->awardNameNormalizer->honoraryTitle($this->normalizeHonoraryTitleName($text));
+                $honoraryTitle = $this->awardNameNormalizer->honoraryTitle(
+                    $this->normalizeHonoraryTitleName($text),
+                    $isBeforeStateAwardsLaw,
+                );
 
                 continue;
             }
 
-            $awardParagraph = $this->parseAwardParagraph($text, $prizeAwardName);
+            $awardParagraph = $this->parseAwardParagraph($text, $prizeAwardName, $isBeforeStateAwardsLaw);
 
             if ($awardParagraph === null) {
                 if (! $hasAwardStarted) {
@@ -1073,8 +1091,11 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
      *
      * @return array{award: string, awardee: string|null, all_posthumous: bool}|null
      */
-    private function parseAwardParagraph(string $text, ?string $prizeAwardName = null): ?array
-    {
+    private function parseAwardParagraph(
+        string $text,
+        ?string $prizeAwardName = null,
+        bool $isBeforeStateAwardsLaw = false,
+    ): ?array {
         if (preg_match(self::AWARD_PARAGRAPH_PATTERN, $text, $matches) !== 1) {
             return null;
         }
@@ -1096,7 +1117,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
         }
         // An honorary title paragraph may quote an all-caps title that looks like an
         // inline awardee, so the honorary title is read before the inline split.
-        $honoraryParagraph = $this->parseHonoraryAwardParagraph((string) $matches['award']);
+        $honoraryParagraph = $this->parseHonoraryAwardParagraph((string) $matches['award'], $isBeforeStateAwardsLaw);
         if ($honoraryParagraph !== null) {
             return $honoraryParagraph;
         }
@@ -1213,7 +1234,7 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
      *
      * @return array{award: string, awardee: string|null, all_posthumous: bool}|null
      */
-    private function parseHonoraryAwardParagraph(string $awardText): ?array
+    private function parseHonoraryAwardParagraph(string $awardText, bool $isBeforeStateAwardsLaw = false): ?array
     {
         $text = Str::squish($awardText);
         if (preg_match('/^почесн\p{L}*\s+зван\p{L}*\s*/iu', $text, $matches) !== 1) {
@@ -1241,14 +1262,20 @@ class PresidentDecreeParser implements DecreeAmendmentParser, DecreeAwardeeBlock
             $rest = trim($quoted['rest']);
 
             return [
-                'award' => $this->awardNameNormalizer->honoraryTitle($this->normalizeHonoraryTitleName($quoted['title'])),
+                'award' => $this->awardNameNormalizer->honoraryTitle(
+                    $this->normalizeHonoraryTitleName($quoted['title']),
+                    $isBeforeStateAwardsLaw,
+                ),
                 'awardee' => $rest === '' ? null : $rest,
                 'all_posthumous' => false,
             ];
         }
 
         return [
-            'award' => $this->awardNameNormalizer->honoraryTitle($this->normalizeHonoraryTitleName($remainder)),
+            'award' => $this->awardNameNormalizer->honoraryTitle(
+                $this->normalizeHonoraryTitleName($remainder),
+                $isBeforeStateAwardsLaw,
+            ),
             'awardee' => null,
             'all_posthumous' => false,
         ];

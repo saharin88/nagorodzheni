@@ -113,12 +113,17 @@ final class AwardNameNormalizer
 
     /**
      * Build the canonical name of an honorary title award.
+     *
+     * The honorary titles the decrees conferred before the Law of Ukraine "On State
+     * Awards of Ukraine" took effect are separate awards rather than the titles the
+     * law lists, so their names carry the date the law was adopted.
      */
-    public function honoraryTitle(string $title): string
+    public function honoraryTitle(string $title, bool $isBeforeStateAwardsLaw = false): string
     {
         $title = trim(Str::squish($title), " \t\n\r\0\x0B:;,.");
+        $suffix = $isBeforeStateAwardsLaw ? ' (до 16.03.2000)' : '';
 
-        return 'почесне звання «'.$title.'»';
+        return 'почесне звання «'.$title.'»'.$suffix;
     }
 
     /**
@@ -241,8 +246,20 @@ final class AwardNameNormalizer
      */
     private function repairTitle(string $name): string
     {
-        // The old decrees prefix the order of Merit with the presidential distinction wording.
-        $name = (string) preg_replace('/^відзнака\s+Президента\s+України\s*[–—-]\s*(?=орден(?!\p{L}))/iu', '', $name);
+        // The old decrees confer the Hero of Ukraine as a presidential distinction, with
+        // the order of the State or the Golden Star handed over along with it.
+        $name = (string) preg_replace(
+            '/^відзнака\s+Президента\s+України\s*[–—-]?\s*[«"]?Геро[яй]\s+України[»"]?(?:\s+з\s+.*)?$/iu',
+            'відзнака Президента України «Герой України»',
+            $name,
+        );
+
+        // The old decrees sometimes name the order of Merit or Courage without the word "орден".
+        $name = (string) preg_replace(
+            '/^відзнака\s+Президента\s+України\s*[–—-]?\s*«(?<title>За\s+заслуги|За\s+мужність)»\s+(?<degree>'.implode('|', self::DEGREES).')\s+ступеня$/iu',
+            'відзнака Президента України – орден «$1» $2 ступеня',
+            $name,
+        );
 
         // The site glues the type word to the following word, as in "медальЗа військову службу".
         $name = (string) preg_replace('/^(орден|медаль|відзнака)(?=[А-ЯІЇЄҐ«])/u', '$1 ', $name);

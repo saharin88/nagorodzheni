@@ -31,6 +31,7 @@
     "All decrees": "Усі укази",
     "Awards": "Нагороди",
     "Awards merged": "Нагороди об'єднано",
+    "Awards moved": "Нагороди переміщено",
     "Profiles merged": "Профілі об'єднано",
     "Change": "Змінити",
     "Change award": "Змінити нагороду",
@@ -83,6 +84,11 @@
     "Merge awards": "Об'єднати нагороди",
     "Merge profiles": "Об'єднати профілі",
     "Missing nominative name": "Відсутній ПІБ у називному відмінку",
+    "Move": "Перемістити",
+    "Move the selected awards to the end of the sorting?": "Перемістити вибрані нагороди в кінець сортування?",
+    "Move this award to the end of the sorting?": "Перемістити цю нагороду в кінець сортування?",
+    "Move to end of sorting": "Перемістити в кінець сортування",
+    "Moved awards: :count": "Переміщено нагород: :count",
     "New decrees added: :count": "Додано нових указів: :count",
     "No": "Ні",
     "None of the decree searches could be read.": "Жодного пошуку указів не вдалося прочитати.",
@@ -351,5 +357,10 @@
     "An award cannot be its own successor.": "Нагорода не може бути правонаступником самої себе.",
     "The selected successor award does not exist.": "Обрана нагорода-правонаступник не існує.",
     "Only active awards can be selected as successors.": "Як правонаступника можна обирати лише чинну нагороду.",
-    "Equated to: :name": "Прирівнюється до: :name"
+    "Equated to: :name": "Прирівнюється до: :name",
+    "Place after": "Розмістити після",
+    "The award is placed right after the selected award in the sorting.": "Нагороду буде розміщено одразу після обраної нагороди в сортуванні.",
+    "An award cannot be placed after itself.": "Нагороду не можна розмістити після самої себе.",
+    "The selected award does not exist.": "Обраної нагороди не існує.",
+    "The award to place does not exist.": "Нагороди для розміщення не існує."
 }

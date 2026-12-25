@@ -2,12 +2,8 @@
 
 namespace App\Filament\User\Resources\Decrees\Schemas;
 
-use App\Contracts\AwardeeSearch;
-use App\Filament\User\Resources\Awardees\AwardeeResource;
-use App\Models\Award;
 use App\Models\Decree;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -66,13 +62,6 @@ class DecreeInfolist
                                     ->tooltip(fn (Decree $record): string => $record->url),
                             ]),
 
-                        ViewEntry::make('award_breakdown')
-                            ->label(__('Awarded'))
-                            ->columnSpanFull()
-                            ->state(fn (Decree $record, AwardeeSearch $awardees): array => self::awardBreakdown($record, $awardees))
-                            ->view('filament.infolists.entries.decree-award-breakdown')
-                            ->visible(fn (Decree $record): bool => $record->awardees()->exists()),
-
                         TextEntry::make('amendment_note')
                             ->hiddenLabel()
                             ->columnSpanFull()
@@ -82,26 +71,5 @@ class DecreeInfolist
                             ->visible(fn (Decree $record): bool => filled($record->amendment_note)),
                     ]),
             ]);
-    }
-
-    /**
-     * @return array{rows: array<int, array{name: string, award_url: string, awardees_count: int, posthumous_awardees_count: int}>}
-     */
-    private static function awardBreakdown(Decree $record, AwardeeSearch $awardees): array
-    {
-        return [
-            'rows' => $awardees->awardBreakdownByDecree($record)
-                ->map(fn (Award $award): array => [
-                    'name' => $award->name,
-                    'award_url' => AwardeeResource::getFilteredIndexUrl([
-                        'award' => [$award->getKey()],
-                        'decree' => [$record->getKey()],
-                    ]),
-                    'awardees_count' => (int) $award->awardees_count,
-                    'posthumous_awardees_count' => (int) $award->posthumous_awardees_count,
-                ])
-                ->values()
-                ->all(),
-        ];
     }
 }

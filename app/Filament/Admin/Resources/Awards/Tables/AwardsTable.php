@@ -3,9 +3,12 @@
 namespace App\Filament\Admin\Resources\Awards\Tables;
 
 use App\Contracts\AwardMerger;
+use App\Contracts\AwardSorter;
 use App\Enums\AwardType;
 use App\Filament\Admin\Resources\Awardees\AwardeeResource;
 use App\Models\Award;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -28,7 +31,8 @@ class AwardsTable
     {
         return $table
             ->persistInSession()
-            ->defaultPaginationPageOption(50)
+            ->paginated([5, 10, 25, 50, 200])
+            ->defaultPaginationPageOption(200)
             ->defaultSort('sort')
             ->modifyQueryUsing(function (Builder $query): Builder {
                 /** @var Builder<Award> $query */
@@ -100,8 +104,26 @@ class AwardsTable
                     ->native(false),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                ActionGroup::make([
+                    EditAction::make(),
+                    Action::make('moveToEndOfSort')
+                        ->label(__('Move to end of sorting'))
+                        ->icon(Heroicon::OutlinedArrowDown)
+                        ->requiresConfirmation()
+                        ->modalHeading(__('Move to end of sorting'))
+                        ->modalDescription(__('Move this award to the end of the sorting?'))
+                        ->modalSubmitActionLabel(__('Move'))
+                        ->action(function (Award $record, AwardSorter $awardSorter): void {
+                            $moved = $awardSorter->moveToEnd(collect([$record]));
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('Awards moved'))
+                                ->body(__('Moved awards: :count', ['count' => $moved]))
+                                ->send();
+                        }),
+                    DeleteAction::make(),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -133,6 +155,23 @@ class AwardsTable
                                     'award' => $primaryAward->name,
                                     'count' => $records->count() - 1,
                                 ]))
+                                ->send();
+                        }),
+                    BulkAction::make('moveToEndOfSort')
+                        ->label(__('Move to end of sorting'))
+                        ->icon(Heroicon::OutlinedArrowDown)
+                        ->requiresConfirmation()
+                        ->modalHeading(__('Move to end of sorting'))
+                        ->modalDescription(__('Move the selected awards to the end of the sorting?'))
+                        ->modalSubmitActionLabel(__('Move'))
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records, AwardSorter $awardSorter): void {
+                            $moved = $awardSorter->moveToEnd($records);
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('Awards moved'))
+                                ->body(__('Moved awards: :count', ['count' => $moved]))
                                 ->send();
                         }),
                     DeleteBulkAction::make()

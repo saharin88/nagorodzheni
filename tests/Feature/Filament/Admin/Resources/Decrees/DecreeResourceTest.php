@@ -10,6 +10,7 @@ use App\Filament\Admin\Resources\Decrees\DecreeResource;
 use App\Filament\Admin\Resources\Decrees\Pages\ListDecrees;
 use App\Filament\Admin\Resources\Decrees\Pages\ViewDecree;
 use App\Filament\Admin\Resources\Decrees\RelationManagers\AwardeesRelationManager;
+use App\Filament\User\Resources\Awards\AwardResource as UserAwardResource;
 use App\Models\Award;
 use App\Models\Awardee;
 use App\Models\Decree;
@@ -106,6 +107,44 @@ it('hides the posthumous filter in a decree without posthumous awardees', functi
     ])
         ->assertOk()
         ->assertTableFilterHidden('is_posthumous');
+});
+
+it('groups the awardees of a decree by award in the relation manager', function () {
+    $decree = Decree::factory()->create();
+    $firstAward = Award::factory()->create(['name' => 'орден «За заслуги» III ступеня', 'sort' => 20]);
+    $secondAward = Award::factory()->create(['name' => 'медаль «За військову службу»', 'sort' => 10]);
+
+    $firstAwardee = Awardee::factory()->for($decree, 'decree')->for($firstAward, 'award')->create([
+        'full_name' => 'Яків Якович',
+    ]);
+    $secondAwardeeLater = Awardee::factory()->for($decree, 'decree')->for($secondAward, 'award')->create([
+        'full_name' => 'Яна Янівна',
+    ]);
+    $secondAwardeeEarlier = Awardee::factory()->for($decree, 'decree')->for($secondAward, 'award')->create([
+        'full_name' => 'Анна Андріївна',
+    ]);
+
+    $component = livewire(AwardeesRelationManager::class, [
+        'ownerRecord' => $decree,
+        'pageClass' => ViewDecree::class,
+    ])->assertOk();
+
+    $group = $component->instance()->getTableGrouping();
+    $groupTitle = (string) $group?->getTitle($firstAwardee, (string) $firstAward->getKey());
+    $expectedUrl = UserAwardResource::getUrl('view', ['record' => $firstAward], panel: 'user');
+
+    expect($group?->getColumn())->toBe('award.name')
+        ->and($group?->isTitlePrefixedWithLabel())->toBeFalse()
+        ->and($groupTitle)->toContain('Орден «За заслуги» III ступеня')
+        ->and($groupTitle)->toContain('href="'.e($expectedUrl).'"')
+        ->and($groupTitle)->toContain('target="_blank"')
+        ->and($groupTitle)->toContain('rel="noopener noreferrer"');
+
+    $component
+        ->assertSee('Орден «За заслуги» III ступеня')
+        ->assertSeeHtml('href="'.e($expectedUrl).'"')
+        ->assertDontSee('Нагорода:')
+        ->assertCanSeeTableRecords([$secondAwardeeEarlier, $secondAwardeeLater, $firstAwardee], inOrder: true);
 });
 
 it('registers the decree view page and awardees relation manager', function () {

@@ -33,11 +33,22 @@ it('brings an award name to the nominative case with guillemets', function (stri
     'glued numeral' => ['орденом За мужністьІІІ ступеня', 'орден За мужність ІІІ ступеня'],
     'posthumous marker in award name' => ['орденом За мужність ІІІ ступеня (посмертно)', 'орден За мужність ІІІ ступеня'],
     'medal of service mistyped with а' => ['медалью а військову службу Україні', 'медаль «За військову службу Україні»'],
-    'old order of Merit wording' => ['відзнакою Президента України - орденом "За заслуги" III ступеня', 'орден «За заслуги» ІІІ ступеня'],
+    'historical order of Bohdan Khmelnytsky' => ['відзнакою Президента України "Орден Богдана Хмельницького" III ступеня', 'відзнака Президента України «Орден Богдана Хмельницького» ІІІ ступеня'],
+    'historical order of Prince Yaroslav the Wise' => ['відзнакою Президента України "Орден князя Ярослава Мудрого" V ступеня', 'відзнака Президента України «Орден князя Ярослава Мудрого» V ступеня'],
+    'historical order of Merit' => ['відзнакою Президента України - орденом "За заслуги" III ступеня', 'відзнака Президента України – орден «За заслуги» ІІІ ступеня'],
+    'historical order of Merit without the order word' => ['відзнакою Президента України "За заслуги" III ступеня', 'відзнака Президента України – орден «За заслуги» ІІІ ступеня'],
+    'historical order of Courage' => ['відзнакою Президента України - орденом "За мужність" III ступеня', 'відзнака Президента України – орден «За мужність» ІІІ ступеня'],
+    'historical Hero of Ukraine with the order of the State' => ['відзнакою Президента України "Герой України" з врученням ордена Держави', 'відзнака Президента України «Герой України»'],
+    'historical Hero of Ukraine with the Golden Star' => ['відзнакою Президента України "Герой України" з врученням ордена "Золота Зірка"', 'відзнака Президента України «Герой України»'],
+    'historical Hero of Ukraine with the order awarded' => ['відзнакою Президента України "Герой України" з удостоєнням ордена Держави', 'відзнака Президента України «Герой України»'],
 ]);
 it('builds the canonical name of an honorary title award', function () {
-    expect(app(AwardNameNormalizer::class)->honoraryTitle('Заслужений лікар України'))
-        ->toBe('почесне звання «Заслужений лікар України»');
+    $normalizer = app(AwardNameNormalizer::class);
+
+    expect($normalizer->honoraryTitle('Заслужений лікар України'))
+        ->toBe('почесне звання «Заслужений лікар України»')
+        ->and($normalizer->honoraryTitle('Заслужений працівник транспорту України', true))
+        ->toBe('почесне звання «Заслужений працівник транспорту України» (до 16.03.2000)');
 });
 it('builds the same comparison key for every spelling of an award', function () {
     $normalizer = app(AwardNameNormalizer::class);
@@ -54,6 +65,18 @@ it('builds the same comparison key for an honorary title regardless of the quote
         ->and($normalizer->comparisonKey('ПОЧЕСНЕ ЗВАННЯ «ЗАСЛУЖЕНИЙ ЛІКАР УКРАЇНИ»'))->toBe($canonical);
 });
 
+it('keeps the historical award key distinct from the modern award key', function (string $historical, string $modern) {
+    $normalizer = app(AwardNameNormalizer::class);
+
+    expect($normalizer->comparisonKey($historical))->not->toBe($normalizer->comparisonKey($modern));
+})->with([
+    'order of Bohdan Khmelnytsky' => ['відзнака Президента України «Орден Богдана Хмельницького» ІІІ ступеня', 'орден Богдана Хмельницького ІІІ ступеня'],
+    'order of Prince Yaroslav the Wise' => ['відзнака Президента України «Орден князя Ярослава Мудрого» V ступеня', 'орден князя Ярослава Мудрого V ступеня'],
+    'order of Merit' => ['відзнака Президента України – орден «За заслуги» ІІІ ступеня', 'орден «За заслуги» ІІІ ступеня'],
+    'order of Courage' => ['відзнака Президента України – орден «За мужність» ІІІ ступеня', 'орден «За мужність» ІІІ ступеня'],
+    'Hero of Ukraine' => ['відзнака Президента України «Герой України»', 'звання Герой України'],
+]);
+
 it('resolves the decree wording to the award the registry stores', function (string $decree, string $stored) {
     $normalizer = app(AwardNameNormalizer::class);
 
@@ -63,4 +86,8 @@ it('resolves the decree wording to the award the registry stores', function (str
     'order with a mistyped digit' => ['орденом 3а заслуги ІІІ ступеня', 'орден «За заслуги» ІІІ ступеня'],
     'order with a mistyped numeral' => ['орденом княгині Ольги ІП ступеня', 'орден княгині Ольги ІІІ ступеня'],
     'order without its name' => ['«За мужність» ІІІ ступеня', 'орден «За мужність» ІІІ ступеня'],
+    'historical order of Merit' => ['відзнакою Президента України - орденом "За заслуги" III ступеня', 'відзнака Президента України – орден «За заслуги» III ступеня'],
+    'historical order of Courage' => ['відзнакою Президента України - орденом "За мужність" III ступеня', 'відзнака Президента України – орден «За мужність» III ступеня'],
+    'historical order of Bohdan Khmelnytsky' => ['відзнакою Президента України "Орден Богдана Хмельницького" III ступеня', 'відзнака Президента України «Орден Богдана Хмельницького» III ступеня'],
+    'historical Hero of Ukraine' => ['відзнакою Президента України "Герой України" з врученням ордена Держави', 'відзнака Президента України «Герой України»'],
 ]);
