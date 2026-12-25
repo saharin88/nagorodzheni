@@ -64,7 +64,7 @@ class DecreesTable
                 TextColumn::make('date')
                     ->label(__('Decree date'))
                     ->alignCenter()
-                    ->date()
+                    ->date('d.m.Y')
                     // The cursor pagination turns every order into a where clause on the same
                     // column, so the order has to reference the `date_only` and `number_ordinal`
                     // aliases that the query selects. The decrees signed on the same day are

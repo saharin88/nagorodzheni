@@ -67,9 +67,10 @@ class AwardeesRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('rank')
                     ->label(__('Rank'))
-                    ->alignJustify()
+                    ->alignCenter()
                     ->wrap()
                     ->searchable()
+                    ->grow()
                     ->sortable()
                     ->placeholder('—'),
                 TextColumn::make('full_name')
@@ -83,6 +84,8 @@ class AwardeesRelationManager extends RelationManager
                     ))
                     ->searchable()
                     ->alignStart()
+                    ->copyable()
+                    ->copyableState(fn (Awardee $record): string => $record->full_name_nominative ?? $record->full_name)
                     ->sortable(),
             ])
             ->filters([

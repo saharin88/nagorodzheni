@@ -8,7 +8,6 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 
@@ -27,6 +26,11 @@ class AwardInfolist
                 Section::make()
                     ->columnSpanFull()
                     ->columns(['default' => 1, 'md' => 3])
+                    ->hidden(fn (Award $record): bool => blank($record->image_path)
+                        && blank($record->description)
+                        && blank($record->established_date)
+                        && ! $record->hasLegislation()
+                    )
                     ->components([
                         ImageEntry::make('image_path')
                             ->hiddenLabel()
@@ -51,7 +55,7 @@ class AwardInfolist
                                 'class' => 'h-full flex items-center',
                             ])
                             ->columns(1)
-                            ->columnSpan(['default' => 1, 'md' => fn (Get $get) => blank($get('image_path')) ? 3 : 2]),
+                            ->columnSpan(['default' => 1, 'md' => fn (Award $record) => blank($record->image_path) ? 3 : 2]),
                         Section::make(fn (Award $record): string => $record->isHeroOfUkraine() || $record->isOrder()
                             ? __('Statute')
                             : __('Regulations'))

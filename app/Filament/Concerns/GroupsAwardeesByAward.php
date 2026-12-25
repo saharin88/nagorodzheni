@@ -20,21 +20,33 @@ trait GroupsAwardeesByAward
         ?string $panel = null,
         bool $shouldOpenInNewTab = false,
     ): Group {
+        $awardeeCounts = [];
+
         return Group::make('award.name')
             ->label(__('Award'))
             ->titlePrefixedWithLabel(false)
-            ->getTitleFromRecordUsing(function (Awardee $record) use ($awardResource, $panel, $shouldOpenInNewTab): HtmlString {
+            ->getTitleFromRecordUsing(function (Awardee $record, Group $group) use ($awardResource, $panel, $shouldOpenInNewTab, &$awardeeCounts): HtmlString {
                 $url = $awardResource::getUrl(
                     'view',
                     ['record' => $record->award],
                     panel: $panel,
                 );
 
+                $awardName = $record->award->name;
+                $query = $group->getLivewire()->getFilteredTableQuery();
+                $awardeeCounts[$awardName] ??= $query === null
+                    ? 0
+                    : $query->clone()
+                        ->reorder()
+                        ->whereHas('award', static fn (Builder $awardQuery): Builder => $awardQuery->where('name', $awardName))
+                        ->count();
+
                 return new HtmlString(sprintf(
-                    '<a href="%s"%s class="underline">%s</a>',
+                    '<a href="%s"%s class="underline">%s</a> <span class="text-gray-500 dark:text-gray-400">(%d)</span>',
                     e($url),
                     $shouldOpenInNewTab ? ' target="_blank" rel="noopener noreferrer"' : '',
-                    e(Str::ucfirst($record->award->name)),
+                    e(Str::ucfirst($awardName)),
+                    $awardeeCounts[$awardName],
                 ));
             })
             ->orderQueryUsing(function (Builder $query, string $direction): Builder {

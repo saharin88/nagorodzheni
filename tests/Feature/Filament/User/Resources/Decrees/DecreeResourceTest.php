@@ -194,11 +194,14 @@ it('groups the awardees of a decree by award in the relation manager', function 
     expect($group?->getColumn())->toBe('award.name')
         ->and($group?->isTitlePrefixedWithLabel())->toBeFalse()
         ->and($groupTitle)->toContain('Орден «За заслуги» III ступеня')
-        ->and($groupTitle)->toContain('href="'.e($expectedUrl).'"');
+        ->and($groupTitle)->toContain('href="'.e($expectedUrl).'"')
+        ->and($groupTitle)->toContain('<span class="text-gray-500 dark:text-gray-400">(1)</span>');
 
     $component
         ->assertSee('Орден «За заслуги» III ступеня')
         ->assertSeeHtml('href="'.e($expectedUrl).'"')
+        ->assertSeeHtml('<span class="text-gray-500 dark:text-gray-400">(1)</span>')
+        ->assertSeeHtml('<span class="text-gray-500 dark:text-gray-400">(2)</span>')
         ->assertDontSee('Нагорода:')
         ->assertCanSeeTableRecords([$secondAwardeeEarlier, $secondAwardeeLater, $firstAwardee], inOrder: true);
 });

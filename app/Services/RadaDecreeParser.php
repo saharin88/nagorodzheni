@@ -374,7 +374,12 @@ class RadaDecreeParser implements DecreeAwardeeParser, DecreeMetaParser
                 continue;
             }
 
-            if ($this->isSignatureLine($trimmed)) {
+            $leadingSpaces = mb_strlen($line) - mb_strlen(ltrim($line, ' '));
+            $isRankContinuation = $rankColumn !== null
+                && $leadingSpaces > 0
+                && $leadingSpaces >= $rankColumn - 4;
+
+            if (! $isRankContinuation && $this->isSignatureLine($trimmed)) {
                 $this->flushEntry($entryName, $entryRank, $blocks);
                 $this->flushParagraphLines($paragraphLines, $blocks);
                 $this->flushHeadingLines($headingLines, $blocks);

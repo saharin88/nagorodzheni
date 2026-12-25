@@ -138,7 +138,8 @@ it('groups the awardees of a decree by award in the relation manager', function 
         ->and($groupTitle)->toContain('Орден «За заслуги» III ступеня')
         ->and($groupTitle)->toContain('href="'.e($expectedUrl).'"')
         ->and($groupTitle)->toContain('target="_blank"')
-        ->and($groupTitle)->toContain('rel="noopener noreferrer"');
+        ->and($groupTitle)->toContain('rel="noopener noreferrer"')
+        ->and($groupTitle)->toContain('<span class="text-gray-500 dark:text-gray-400">(1)</span>');
 
     $component
         ->assertSee('Орден «За заслуги» III ступеня')

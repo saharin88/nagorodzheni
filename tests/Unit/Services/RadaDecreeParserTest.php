@@ -77,6 +77,45 @@ it('reads the honorary title heading split across the lines of the old columnar 
         ->and($yepishyna['award'])->toBe('почесне звання «Заслужений працівник народної освіти України» (до 16.03.2000)');
 });
 
+it('keeps the rank continuation that names Kyiv from cutting the columnar list short', function () {
+    $url = 'https://zakon.rada.gov.ua/laws/show/328/98';
+
+    fakeRadaDecreeHtml(<<<'HTML'
+        <html>
+        <head>
+            <title>Про присвоєння почесних звань | № 328/98 від 21.04.1998</title>
+            <meta property="og:description" content="Указ Президента України № 328/98 від 21.04.1998" />
+        </head>
+        <body>
+            <a href="https://zakon.rada.gov.ua/go/328/98">Указ</a>
+            <div id="article">
+                <pre><div>Присвоїти почесні звання:</div></pre>
+                <pre><div>           "ЗАСЛУЖЕНИЙ ПРАЦІВНИК СФЕРИ ПОСЛУГ УКРАЇНИ"</div></pre>
+                <pre><div>     РУДЕНКУ               - голові правління акціонерного
+        Ігорю Іллічу                 товариства "Готель "Театральний",
+                                     м. Київ
+                   "ЗАСЛУЖЕНИЙ ЮРИСТ УКРАЇНИ"
+             ЛАЗАРЕНКУ             - президентові Донецької обласної
+        Сергію Жоржийовичу           асоціації юристів
+         Президент України                                      Л.КУЧМА
+         м. Київ, 21 квітня 1998 року
+                  N 328/98</div></pre>
+            </div>
+        </body>
+        </html>
+        HTML);
+
+    $awardees = app(DecreeAwardeeParser::class)->getAwardees($url);
+
+    expect($awardees)->toHaveCount(2)
+        ->and($awardees[0]['full_name'])->toBe('Руденку Ігорю Іллічу')
+        ->and($awardees[0]['rank'])->toBe('голові правління акціонерного товариства "Готель "Театральний", м. Київ')
+        ->and($awardees[0]['award'])->toBe('почесне звання «Заслужений працівник сфери послуг України» (до 16.03.2000)')
+        ->and($awardees[1]['full_name'])->toBe('Лазаренку Сергію Жоржийовичу')
+        ->and($awardees[1]['rank'])->toBe('президентові Донецької обласної асоціації юристів')
+        ->and($awardees[1]['award'])->toBe('почесне звання «Заслужений юрист України» (до 16.03.2000)');
+});
+
 it('parses the old order and medal decree', function () {
     $url = 'https://zakon.rada.gov.ua/laws/show/1193/2008';
 
