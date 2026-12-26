@@ -63,7 +63,10 @@ class AwardeesTable
                     ->suffix(fn (
                         ?string $state,
                         Awardee $record
-                    ): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
+                    ): string => trim(
+                        ($record->is_posthumous ? ' '.__('(posthumous)') : '')
+                        .($record->is_deprived ? ' '.__('(deprived)') : '')
+                    ))
                     ->toggleable(),
                 TextColumn::make('decree.number')
                     ->label(__('Decree number'))
@@ -124,6 +127,10 @@ class AwardeesTable
                 ),
                 TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
+                TernaryFilter::make('is_deprived')
+                    ->label(__('Deprived'))
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))
                     ->native(false),
 

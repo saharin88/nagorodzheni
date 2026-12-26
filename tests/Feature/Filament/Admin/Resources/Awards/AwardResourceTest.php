@@ -151,7 +151,8 @@ it('shows awardees in the award edit relation manager', function () {
         ->assertOk()
         ->assertCanSeeTableRecords([$linkedAwardee])
         ->assertTableFilterExists('decree_year')
-        ->assertTableFilterExists('is_posthumous');
+        ->assertTableFilterExists('is_posthumous')
+        ->assertTableFilterExists('is_deprived');
 
     $filters = livewire(AwardeesRelationManager::class, [
         'ownerRecord' => $award,
@@ -164,6 +165,7 @@ it('shows awardees in the award edit relation manager', function () {
     )))->toBe([
         'decree_year',
         'is_posthumous',
+        'is_deprived',
     ]);
 });
 

@@ -66,10 +66,13 @@ class AwardeesRelationManager extends RelationManager
                     ->label(__('Awardee full name'))
                     ->weight(FontWeight::Bold)
                     ->formatStateUsing(fn (Awardee $record): HtmlString => new HtmlString(
-                        e($record->full_name).($record->is_posthumous
+                        e($record->full_name)
+                        .($record->is_posthumous
                             ? ' <span class="font-normal text-gray-500 dark:text-gray-400">'.e(__('(posthumous)')).'</span>'
-                            : ''
-                        )
+                            : '')
+                        .($record->is_deprived
+                            ? ' <span class="font-normal text-gray-500 dark:text-gray-400">'.e(__('(deprived)')).'</span>'
+                            : '')
                     ))
                     ->searchable()
                     ->alignStart()
@@ -96,6 +99,10 @@ class AwardeesRelationManager extends RelationManager
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))
                     ->native(false)
                     ->visible($hasPosthumousAwardees),
+                TernaryFilter::make('is_deprived')
+                    ->label(__('Deprived'))
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
             ])
             ->recordActions([
                 EditAction::make(),

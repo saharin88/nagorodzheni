@@ -82,6 +82,10 @@ class AwardeeForm
                             ->label(__('Is posthumous'))
                             ->inline()
                             ->default(0),
+                        Toggle::make('is_deprived')
+                            ->label(__('Is deprived'))
+                            ->inline()
+                            ->default(0),
                         Select::make('profile_id')
                             ->label(__('Profile'))
                             ->searchable()

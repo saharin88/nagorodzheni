@@ -66,7 +66,10 @@ class AwardeeInfolist
                             ->url(fn (Awardee $record): string => AwardResource::getUrl('view', ['record' => $record->award]))
                             ->color('primary')
                             ->icon(Heroicon::OutlinedTrophy)
-                            ->suffix(fn (Awardee $record): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
+                            ->suffix(fn (Awardee $record): string => trim(
+                                ($record->is_posthumous ? ' '.__('(posthumous)') : '')
+                                .($record->is_deprived ? ' '.__('(deprived)') : '')
+                            ))
                             ->helperText(function (Awardee $record): ?HtmlString {
                                 if ($record->award->successor_id === null) {
                                     return null;

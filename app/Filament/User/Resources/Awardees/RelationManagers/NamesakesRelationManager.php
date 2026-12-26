@@ -81,7 +81,10 @@ class NamesakesRelationManager extends RelationManager
                     ->placeholder('—')
                     ->url(fn (Awardee $record): string => AwardResource::getUrl('view', ['record' => $record->award]))
                     ->color('primary')
-                    ->suffix(fn (Awardee $record): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
+                    ->suffix(fn (Awardee $record): string => trim(
+                        ($record->is_posthumous ? ' '.__('(posthumous)') : '')
+                        .($record->is_deprived ? ' '.__('(deprived)') : '')
+                    ))
                     ->toggleable(),
                 TextColumn::make('decree.number')
                     ->label(__('Decree number'))

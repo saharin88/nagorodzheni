@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $full_name_nominative
  * @property string $rank
  * @property bool $is_posthumous
+ * @property bool $is_deprived
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Decree $decree
@@ -34,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property-read Profile|null $profile
  * @property-read AwardeeProfile|null $profileLink
  */
-#[Fillable(['decree_id', 'award_id', 'full_name', 'full_name_nominative', 'rank', 'is_posthumous'])]
+#[Fillable(['decree_id', 'award_id', 'full_name', 'full_name_nominative', 'rank', 'is_posthumous', 'is_deprived'])]
 #[ObservedBy(AwardeeObserver::class)]
 class Awardee extends Model
 {
@@ -197,6 +198,7 @@ class Awardee extends Model
     {
         return [
             'is_posthumous' => 'boolean',
+            'is_deprived' => 'boolean',
         ];
     }
 }

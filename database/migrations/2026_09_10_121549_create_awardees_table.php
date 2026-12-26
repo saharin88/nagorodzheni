@@ -44,6 +44,7 @@ return new class extends Migration
             // by it.
             $table->string('rank', 500)->collation('UKRAINIAN_CI')->index();
             $table->boolean('is_posthumous')->default(false);
+            $table->boolean('is_deprived')->default(false);
             // The public awardee page is addressed by this value instead of the
             // sequential identifier, so that an address does not tell how many records
             // the registry holds. It is transliterated from the full name per

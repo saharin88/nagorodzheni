@@ -44,6 +44,21 @@ it('stores the posthumous flag on the awardee', function () {
         ->and($awardee->fresh()->is_posthumous)->toBeTrue();
 });
 
+it('stores the deprived flag on the awardee', function () {
+    $decree = Decree::factory()->create();
+    $award = Award::factory()->create();
+
+    $awardee = $decree->awardees()->create([
+        'full_name' => 'Іваненко Іван Іванович',
+        'rank' => 'капітан',
+        'award_id' => $award->getKey(),
+        'is_deprived' => true,
+    ]);
+
+    expect($awardee->is_deprived)->toBeTrue()
+        ->and($awardee->fresh()->is_deprived)->toBeTrue();
+});
+
 it('keeps the full namesakes of one decree as separate awardees', function () {
     $decree = Decree::factory()->create();
     $award = Award::factory()->create();

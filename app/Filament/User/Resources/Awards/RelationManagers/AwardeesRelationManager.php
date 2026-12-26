@@ -67,7 +67,10 @@ class AwardeesRelationManager extends RelationManager
                 self::markWithProfile(
                     TextColumn::make('full_name')
                         ->label(__('Awardee full name'))
-                        ->suffix(fn (Awardee $record): string => $record->is_posthumous ? ' '.__('(posthumous)') : '')
+                        ->suffix(fn (Awardee $record): string => trim(
+                            ($record->is_posthumous ? ' '.__('(posthumous)') : '')
+                            .($record->is_deprived ? ' '.__('(deprived)') : '')
+                        ))
                         ->searchable()
                         ->sortable(),
                 ),
@@ -104,6 +107,10 @@ class AwardeesRelationManager extends RelationManager
                 ),
                 TernaryFilter::make('is_posthumous')
                     ->label(__('Posthumous'))
+                    ->placeholder(__('filament-tables::table.filters.select.placeholder'))
+                    ->native(false),
+                TernaryFilter::make('is_deprived')
+                    ->label(__('Deprived'))
                     ->placeholder(__('filament-tables::table.filters.select.placeholder'))
                     ->native(false),
             ]);

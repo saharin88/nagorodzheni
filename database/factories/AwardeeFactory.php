@@ -32,6 +32,8 @@ class AwardeeFactory extends Factory
                 'лейтенант',
                 'капітан',
             ]),
+            'is_posthumous' => false,
+            'is_deprived' => false,
         ];
     }
 }

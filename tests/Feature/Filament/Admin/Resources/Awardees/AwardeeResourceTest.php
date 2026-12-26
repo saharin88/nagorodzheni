@@ -344,6 +344,7 @@ it('edits an awardee from the edit page', function () {
         'decree_id' => $originalDecree->getKey(),
         'award_id' => $originalAward->getKey(),
         'is_posthumous' => false,
+        'is_deprived' => false,
     ]);
 
     livewire(EditAwardee::class, ['record' => $awardee->getRouteKey()])
@@ -353,6 +354,7 @@ it('edits an awardee from the edit page', function () {
             'rank' => 'майор',
             'award_id' => $newAward->getKey(),
             'is_posthumous' => true,
+            'is_deprived' => true,
         ])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -364,7 +366,8 @@ it('edits an awardee from the edit page', function () {
         ->and($awardee->rank)->toBe('майор')
         ->and($awardee->award_id)->toBe($newAward->getKey())
         ->and($awardee->decree_id)->toBe($originalDecree->getKey())
-        ->and($awardee->is_posthumous)->toBeTrue();
+        ->and($awardee->is_posthumous)->toBeTrue()
+        ->and($awardee->is_deprived)->toBeTrue();
 });
 
 it('shows the edit page heading in the correct grammatical case', function () {

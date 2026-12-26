@@ -27,6 +27,7 @@ abstract class AwardeeTool extends Tool
      *     full_name_nominative: string|null,
      *     rank: string,
      *     is_posthumous: bool,
+     *     is_deprived: bool,
      *     award: string,
      *     decree_number: string,
      *     decree_date: string,
@@ -41,6 +42,7 @@ abstract class AwardeeTool extends Tool
             'full_name_nominative' => $awardee->full_name_nominative,
             'rank' => $awardee->rank,
             'is_posthumous' => $awardee->is_posthumous,
+            'is_deprived' => $awardee->is_deprived,
             'award' => $awardee->award->name,
             'decree_number' => $awardee->decree->number,
             'decree_date' => $awardee->decree->date->toDateString(),
@@ -71,6 +73,10 @@ abstract class AwardeeTool extends Tool
 
             if ($row['is_posthumous'] === true) {
                 $award = trim($award.' '.__('(posthumous)'));
+            }
+
+            if (($row['is_deprived'] ?? false) === true) {
+                $award = trim($award.' '.__('(deprived)'));
             }
 
             $lines[] = sprintf(
@@ -111,6 +117,9 @@ abstract class AwardeeTool extends Tool
                         ->required(),
                     'is_posthumous' => $schema->boolean()
                         ->description('Whether the award was conferred posthumously.')
+                        ->required(),
+                    'is_deprived' => $schema->boolean()
+                        ->description('Whether the awardee was deprived of state awards.')
                         ->required(),
                     'award' => $schema->string()
                         ->description('State award as written in the decree.')

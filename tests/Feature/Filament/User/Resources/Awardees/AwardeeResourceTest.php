@@ -349,8 +349,25 @@ it('marks the award that was conferred posthumously', function (bool $isPosthumo
         $page->assertDontSee(__('(posthumous)'));
     }
 })->with([
-    'posthumous' => [true],
-    'living' => [false],
+    'posthumous' => true,
+    'living' => false,
+]);
+
+it('marks the award that was deprived', function (bool $isDeprived) {
+    $awardee = Awardee::factory()->create(['is_deprived' => $isDeprived]);
+
+    $page = livewire(ViewAwardee::class, ['record' => $awardee->getRouteKey()])
+        ->assertOk()
+        ->assertSee($awardee->award->name);
+
+    if ($isDeprived) {
+        $page->assertSee(__('(deprived)'));
+    } else {
+        $page->assertDontSee(__('(deprived)'));
+    }
+})->with([
+    'deprived' => true,
+    'not deprived' => false,
 ]);
 
 it('links every awardee in the list to the awardee page', function () {
